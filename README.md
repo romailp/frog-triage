@@ -45,6 +45,6 @@ If you leave the tab open past midnight, the new-day check also runs about every
 
 ## Version
 
-Current tracked build: **V2.4.1**
+Current tracked build: **V2.4.2**
 
-Notable since V2.4: midnight-while-open checks, automatic backups, multi-profile isolation + sync conflict UI, safer toast/HTML escaping.
+Notable since V2.4: gentler XP leveling, midnight-while-open checks, automatic backups, multi-profile isolation + sync conflict UI, safer toast/HTML escaping.

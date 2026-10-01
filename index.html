@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Frog Triage V2.4.1</title>
+    <title>Frog Triage V2.4.2</title>
     <style>
         :root {
             --bg: #0f1115; --panel: #181c23; --panel2: #202631; --text: #f2f4f8;
@@ -254,7 +254,7 @@
 </head>
 <body>
     <header>
-        <div class="logo">🐸 Frog Triage V2.4.1</div>
+        <div class="logo">🐸 Frog Triage V2.4.2</div>
         <div class="header-controls">
             <div class="profile-switcher" title="Whose tasks are these?">
                 <label for="profile-select" style="font-size:0.8rem;color:var(--muted);font-weight:bold;">Profile</label>
@@ -1279,6 +1279,11 @@
         const pokemonCache = new Map();
 
 
+        function nextXpForLevel(level) {
+            return 100 + (level - 1) * 40;
+        }
+
+
         function addXP(amount, event) {
             if (amount > 0) {
                 state.xp += amount;
@@ -1295,7 +1300,7 @@
                 while (state.xp < 0) {
                     if (state.level > 1) {
                         state.level--;
-                        state.xp += state.level * 100;
+                        state.xp += nextXpForLevel(state.level);
                         playSound('delete');
                         showToast(`Level Dropped! You are now Level ${state.level} 📉`, true);
                     } else {
@@ -1311,8 +1316,8 @@
 
         function checkLevelUp() {
             let leveledUp = false;
-            while (state.xp >= state.level * 100) {
-                state.xp -= state.level * 100;
+            while (state.xp >= nextXpForLevel(state.level)) {
+                state.xp -= nextXpForLevel(state.level);
                 state.level++;
                 leveledUp = true;
             }
@@ -1356,7 +1361,7 @@
 
 
         function updateGamificationUI() {
-            const nextXp = state.level * 100;
+            const nextXp = nextXpForLevel(state.level);
             document.getElementById('level-badge').innerText = `LEVEL ${state.level}`;
             document.getElementById('xp-bar').style.width = `${(state.xp / nextXp) * 100}%`;
             document.getElementById('xp-text').innerText = `${state.xp} / ${nextXp} XP`;
@@ -2076,7 +2081,7 @@
 
         function buildBackupPayload() {
             return {
-                version: '2.4.1',
+                version: '2.4.2',
                 backedUpAt: new Date().toISOString(),
                 profileId: appMeta.activeProfileId,
                 profileName: (getActiveProfile() && getActiveProfile().name) || 'Me',
