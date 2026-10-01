@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Frog Triage V2.4 Stable</title>
+    <title>Frog Triage V2.4.1</title>
     <style>
         :root {
             --bg: #0f1115; --panel: #181c23; --panel2: #202631; --text: #f2f4f8;
@@ -238,13 +238,28 @@
         @keyframes popIn { 0% { transform: scale(0.9); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
 
 
+
+        .profile-switcher { display: flex; align-items: center; gap: 8px; }
+        .profile-switcher select { background: var(--panel2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 0.9rem; font-weight: 600; }
+        .settings-section { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border); }
+        .settings-section h3 { font-size: 1rem; margin-bottom: 10px; color: var(--text); }
+        .settings-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+        .settings-hint { font-size: 0.8rem; color: var(--muted); margin-bottom: 12px; line-height: 1.4; }
+        .settings-status { font-size: 0.85rem; color: var(--muted); margin-bottom: 10px; }
+        .modal input[type="checkbox"] { width: auto; margin-right: 8px; margin-bottom: 0; }
+        .checkbox-label { display: flex !important; align-items: center; gap: 8px; font-weight: 600; color: var(--text) !important; margin-bottom: 12px !important; }
+        .modal select { width: 100%; padding: 10px; margin-bottom: 15px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2); color: var(--text); }
         @media (max-width: 1100px) { .board { grid-template-columns: 1fr; } .routine-section { grid-template-columns: 1fr; } }
     </style>
 </head>
 <body>
     <header>
-        <div class="logo">🐸 Frog Triage V2.4 Stable (HD)</div>
+        <div class="logo">🐸 Frog Triage V2.4.1</div>
         <div class="header-controls">
+            <div class="profile-switcher" title="Whose tasks are these?">
+                <label for="profile-select" style="font-size:0.8rem;color:var(--muted);font-weight:bold;">Profile</label>
+                <select id="profile-select" aria-label="Active profile"></select>
+            </div>
             <span class="cloud-indicator" id="cloud-indicator">☁️ Local Only</span>
             <button id="btn-settings" title="Settings">⚙️</button>
             <button id="theme-toggle" title="Toggle Theme">🌙</button>
@@ -393,22 +408,61 @@
 
 
     <div class="modal-overlay" id="settings-overlay">
-        <div class="modal">
-            <h2>⚙️ API Settings</h2>
-            <p style="font-size: 0.85rem; color: var(--muted); margin-bottom: 20px;">Keys are stored locally in this browser and are not included in the HTML source.</p>
-            
-            <label>OpenRouter API Key (For AI Triage)</label>
-            <input type="password" id="setting-openrouter" placeholder="sk-or-v1-...">
-            
-            <label>GitHub Personal Access Token (For Cloud Sync)</label>
-            <input type="password" id="setting-github" placeholder="ghp_...">
-            
-            <label>GitHub Gist ID</label>
-            <input type="text" id="setting-gist" placeholder="e.g. 6d29ce4298917...">
-            
+        <div class="modal" style="max-width: 560px; max-height: 90vh; overflow-y: auto;">
+            <h2>⚙️ Settings</h2>
+            <p style="font-size: 0.85rem; color: var(--muted); margin-bottom: 20px;">Keys stay in this browser only. Backups never include API keys or tokens.</p>
+
+            <div class="settings-section" style="margin-top:0;padding-top:0;border-top:none;">
+                <h3>👤 Profiles</h3>
+                <p class="settings-hint">Each person should use their own profile (and ideally their own Gist) so tasks never overwrite each other.</p>
+                <label>Active profile</label>
+                <select id="setting-profile-select"></select>
+                <div class="settings-row">
+                    <input type="text" id="setting-new-profile-name" placeholder="Add profile (e.g. Wife's name)" style="margin-bottom:0;flex:1;">
+                    <button type="button" id="btn-add-profile">Add</button>
+                </div>
+            </div>
+
+            <div class="settings-section">
+                <h3>🔑 API &amp; Cloud Sync</h3>
+                <p class="settings-hint">OpenRouter is shared. GitHub token + Gist ID are saved for the <strong>active profile</strong> only.</p>
+                <label>OpenRouter API Key (For AI Triage)</label>
+                <input type="password" id="setting-openrouter" placeholder="sk-or-v1-...">
+                <label>GitHub Personal Access Token (For Cloud Sync)</label>
+                <input type="password" id="setting-github" placeholder="ghp_...">
+                <label>GitHub Gist ID (this profile)</label>
+                <input type="text" id="setting-gist" placeholder="e.g. 6d29ce4298917...">
+            </div>
+
+            <div class="settings-section">
+                <h3>💾 Auto-backup</h3>
+                <p class="settings-hint">Like OneDrive: after you change something, a backup is written automatically (no secrets). Chrome/Edge can write to a folder you choose; Safari uses in-browser backups + Download.</p>
+                <label class="checkbox-label"><input type="checkbox" id="setting-autobackup"> Enable auto-backup</label>
+                <div class="settings-row">
+                    <button type="button" id="btn-choose-backup-folder">Choose backup folder</button>
+                    <button type="button" id="btn-download-backup">Download latest</button>
+                    <button type="button" id="btn-restore-backup">Restore from file</button>
+                </div>
+                <input type="file" id="restore-file-input" accept="application/json,.json" style="display:none;">
+                <div class="settings-status" id="backup-status">Last backup: never</div>
+            </div>
+
             <div class="modal-actions">
                 <button onclick="closeSettings()">Cancel</button>
                 <button class="btn-primary" onclick="saveSettings()">Save Locally</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cloud conflict modal -->
+    <div class="modal-overlay" id="conflict-overlay">
+        <div class="modal">
+            <h2 class="alert">⚡ Sync conflict</h2>
+            <p style="font-size: 0.95rem; margin-bottom: 15px;" id="conflict-message">This profile changed both on this device and in the cloud. What should we keep?</p>
+            <div class="modal-actions" style="justify-content: stretch; flex-wrap: wrap;">
+                <button class="btn-primary" id="btn-conflict-mine" style="flex:1;">Keep mine</button>
+                <button id="btn-conflict-cloud" style="flex:1;">Use cloud</button>
+                <button id="btn-conflict-cancel" style="flex:1;">Cancel</button>
             </div>
         </div>
     </div>
@@ -461,36 +515,198 @@
 
 
     <script>
-        let appSettings = { openRouterKey: '', githubToken: '', gistId: '' };
+        // --- Profiles & settings (no secrets in backups) ---
+        const META_KEY = 'frogTriageMeta';
+        const LEGACY_SETTINGS_KEY = 'frogTriageSettings';
+        const LEGACY_STATE_KEY = 'frogTriageState';
+        const BACKUP_KEEP = 5;
+        const AUTO_BACKUP_DEBOUNCE_MS = 3000;
+        const FS_SUPPORT = typeof window.showDirectoryPicker === 'function';
 
+        let appMeta = {
+            openRouterKey: '',
+            activeProfileId: 'me',
+            profiles: [{ id: 'me', name: 'Me', githubToken: '', gistId: '', lastSyncedCloudAt: 0 }],
+            autoBackupEnabled: true,
+            lastBackupAt: null
+        };
+
+        function stateKey(profileId) { return `frogTriageState_${profileId || appMeta.activeProfileId}`; }
+        function getActiveProfile() {
+            return appMeta.profiles.find(p => p.id === appMeta.activeProfileId) || appMeta.profiles[0];
+        }
+        function makeProfileId(name) {
+            const base = String(name || 'profile').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'profile';
+            let id = base, n = 2;
+            while (appMeta.profiles.some(p => p.id === id)) { id = `${base}-${n++}`; }
+            return id;
+        }
+        function persistMeta() {
+            localStorage.setItem(META_KEY, JSON.stringify({
+                openRouterKey: appMeta.openRouterKey || '',
+                activeProfileId: appMeta.activeProfileId,
+                profiles: appMeta.profiles.map(p => ({
+                    id: p.id, name: p.name,
+                    githubToken: p.githubToken || '', gistId: p.gistId || '',
+                    lastSyncedCloudAt: p.lastSyncedCloudAt || 0
+                })),
+                autoBackupEnabled: !!appMeta.autoBackupEnabled,
+                lastBackupAt: appMeta.lastBackupAt || null
+            }));
+        }
+
+        function migrateLegacyIfNeeded() {
+            if (localStorage.getItem(META_KEY)) return;
+            let openRouterKey = '', githubToken = '', gistId = '';
+            try {
+                const legacy = JSON.parse(localStorage.getItem(LEGACY_SETTINGS_KEY) || '{}');
+                openRouterKey = legacy.openRouterKey || '';
+                githubToken = legacy.githubToken || '';
+                gistId = legacy.gistId || '';
+            } catch (e) {}
+            appMeta = {
+                openRouterKey,
+                activeProfileId: 'me',
+                profiles: [{ id: 'me', name: 'Me', githubToken, gistId, lastSyncedCloudAt: 0 }],
+                autoBackupEnabled: true,
+                lastBackupAt: null
+            };
+            const legacyState = localStorage.getItem(LEGACY_STATE_KEY);
+            if (legacyState && !localStorage.getItem(stateKey('me'))) {
+                localStorage.setItem(stateKey('me'), legacyState);
+            }
+            persistMeta();
+        }
+
+        function fillProfileSelects() {
+            const headerSel = document.getElementById('profile-select');
+            const settingsSel = document.getElementById('setting-profile-select');
+            [headerSel, settingsSel].forEach(sel => {
+                if (!sel) return;
+                const prev = sel.value;
+                sel.innerHTML = '';
+                appMeta.profiles.forEach(p => {
+                    const opt = document.createElement('option');
+                    opt.value = p.id;
+                    opt.textContent = p.name;
+                    sel.appendChild(opt);
+                });
+                sel.value = appMeta.profiles.some(p => p.id === appMeta.activeProfileId)
+                    ? appMeta.activeProfileId
+                    : (appMeta.profiles[0] && appMeta.profiles[0].id);
+            });
+        }
+
+        function populateSettingsForm() {
+            const profile = getActiveProfile();
+            document.getElementById('setting-openrouter').value = appMeta.openRouterKey || '';
+            document.getElementById('setting-github').value = (profile && profile.githubToken) || '';
+            document.getElementById('setting-gist').value = (profile && profile.gistId) || '';
+            document.getElementById('setting-autobackup').checked = !!appMeta.autoBackupEnabled;
+            fillProfileSelects();
+            updateBackupStatusUI();
+        }
 
         function loadSettings() {
-            const saved = localStorage.getItem('frogTriageSettings');
+            migrateLegacyIfNeeded();
+            const saved = localStorage.getItem(META_KEY);
             if (saved) {
                 try {
-                    appSettings = JSON.parse(saved);
-                    document.getElementById('setting-openrouter').value = appSettings.openRouterKey || '';
-                    document.getElementById('setting-github').value = appSettings.githubToken || '';
-                    document.getElementById('setting-gist').value = appSettings.gistId || '';
-                } catch(e) { console.error("Corrupted settings"); }
+                    const parsed = JSON.parse(saved);
+                    appMeta = {
+                        openRouterKey: parsed.openRouterKey || '',
+                        activeProfileId: parsed.activeProfileId || 'me',
+                        profiles: Array.isArray(parsed.profiles) && parsed.profiles.length
+                            ? parsed.profiles.map(p => ({
+                                id: p.id, name: p.name || p.id,
+                                githubToken: p.githubToken || '', gistId: p.gistId || '',
+                                lastSyncedCloudAt: p.lastSyncedCloudAt || 0
+                            }))
+                            : [{ id: 'me', name: 'Me', githubToken: '', gistId: '', lastSyncedCloudAt: 0 }],
+                        autoBackupEnabled: parsed.autoBackupEnabled !== false,
+                        lastBackupAt: parsed.lastBackupAt || null
+                    };
+                    if (!appMeta.profiles.some(p => p.id === appMeta.activeProfileId)) {
+                        appMeta.activeProfileId = appMeta.profiles[0].id;
+                    }
+                } catch (e) { console.error('Corrupted meta settings'); }
             }
+            populateSettingsForm();
         }
-
 
         function saveSettings() {
-            appSettings.openRouterKey = document.getElementById('setting-openrouter').value.trim();
-            appSettings.githubToken = document.getElementById('setting-github').value.trim();
-            appSettings.gistId = document.getElementById('setting-gist').value.trim();
-            localStorage.setItem('frogTriageSettings', JSON.stringify(appSettings));
+            const profile = getActiveProfile();
+            appMeta.openRouterKey = document.getElementById('setting-openrouter').value.trim();
+            appMeta.autoBackupEnabled = document.getElementById('setting-autobackup').checked;
+            if (profile) {
+                profile.githubToken = document.getElementById('setting-github').value.trim();
+                profile.gistId = document.getElementById('setting-gist').value.trim();
+            }
+            persistMeta();
             closeSettings();
-            showToast("Settings saved locally!");
+            showToast('Settings saved locally!');
             loadState();
+            scheduleAutoBackup();
         }
 
+        function addProfileFromSettings() {
+            const input = document.getElementById('setting-new-profile-name');
+            const name = (input.value || '').trim();
+            if (!name) { showToast('Enter a name for the new profile.', true); return; }
+            if (appMeta.profiles.some(p => p.name.toLowerCase() === name.toLowerCase())) {
+                showToast('That profile already exists.', true); return;
+            }
+            const id = makeProfileId(name);
+            appMeta.profiles.push({ id, name, githubToken: '', gistId: '', lastSyncedCloudAt: 0 });
+            // Seed empty state for new profile
+            if (!localStorage.getItem(stateKey(id))) {
+                const blank = defaultState();
+                blank.profileId = id;
+                localStorage.setItem(stateKey(id), JSON.stringify(blank));
+            }
+            persistMeta();
+            input.value = '';
+            fillProfileSelects();
+            showToast(`Profile "${name}" added. Switch to it from the header.`);
+        }
 
-        document.getElementById('btn-settings').addEventListener('click', () => { document.getElementById('settings-overlay').style.display = 'flex'; });
+        async function switchProfile(newId, { fromSettings } = {}) {
+            if (!newId || newId === appMeta.activeProfileId) return;
+            if (!appMeta.profiles.some(p => p.id === newId)) return;
+            if (isRollover || isConflictModalOpen()) {
+                showToast('Finish the current day/sync dialog first.', true);
+                fillProfileSelects();
+                return;
+            }
+            // Persist current settings fields for old profile before switch
+            const old = getActiveProfile();
+            if (old && document.getElementById('settings-overlay').style.display === 'flex') {
+                old.githubToken = document.getElementById('setting-github').value.trim();
+                old.gistId = document.getElementById('setting-gist').value.trim();
+                appMeta.openRouterKey = document.getElementById('setting-openrouter').value.trim();
+                appMeta.autoBackupEnabled = document.getElementById('setting-autobackup').checked;
+            }
+            appMeta.activeProfileId = newId;
+            persistMeta();
+            fillProfileSelects();
+            populateSettingsForm();
+            await loadState();
+            showToast(`Switched to ${getActiveProfile().name}`);
+        }
+
+        document.getElementById('btn-settings').addEventListener('click', () => {
+            populateSettingsForm();
+            document.getElementById('settings-overlay').style.display = 'flex';
+        });
         function closeSettings() { document.getElementById('settings-overlay').style.display = 'none'; }
         function closeFaintModal() { document.getElementById('fainted-overlay').style.display = 'none'; }
+
+        document.getElementById('profile-select').addEventListener('change', (e) => switchProfile(e.target.value));
+        document.getElementById('setting-profile-select').addEventListener('change', (e) => switchProfile(e.target.value, { fromSettings: true }));
+        document.getElementById('btn-add-profile').addEventListener('click', addProfileFromSettings);
+        document.getElementById('setting-new-profile-name').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); addProfileFromSettings(); }
+        });
 
 
         const quotes = [
@@ -533,73 +749,32 @@
         }
 
 
-        let state = {
-            tasks: [],
-            habits: [{id: 'h1', text: 'Drink a glass of water'}, {id: 'h2', text: 'Junk Food'}],
-            dailies: [{id: 'd1', text: 'Take Vitamins', lastCompletedDate: null, createdDate: getLocalTodayStr()}],
-            theme: 'dark',
-            soundEnabled: true,
-            xp: 0,
-            level: 1,
-            hp: 50,
-            lastLoginDate: getLocalTodayStr()
-        };
-
-
         function getLocalTodayStr() {
             const today = new Date();
             return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
         }
 
+        function defaultState() {
+            const today = getLocalTodayStr();
+            return {
+                tasks: [],
+                habits: [{id: 'h1', text: 'Drink a glass of water'}, {id: 'h2', text: 'Junk Food'}],
+                dailies: [{id: 'd1', text: 'Take Vitamins', lastCompletedDate: null, createdDate: today}],
+                theme: 'dark',
+                soundEnabled: true,
+                xp: 0,
+                level: 1,
+                hp: 50,
+                lastLoginDate: today,
+                profileId: appMeta.activeProfileId,
+                updatedAt: Date.now()
+            };
+        }
 
-        async function loadState() {
-            let loadedFromCloud = false;
-            const ind = document.getElementById('cloud-indicator');
+        let state = defaultState();
 
-
-            if (appSettings.githubToken && appSettings.gistId) {
-                try {
-                    ind.innerText = '☁️ Loading...';
-                    const response = await fetch(`https://api.github.com/gists/${appSettings.gistId}`, {
-                        headers: { 'Authorization': `token ${appSettings.githubToken}` }
-                    });
-                    if (response.ok) {
-                        const gist = await response.json();
-                        const content = gist.files['frog-triage-data.json']?.content;
-                        if (content && content.trim() !== "{}") {
-                            const parsed = JSON.parse(content);
-                            state = { ...state, ...parsed };
-                            loadedFromCloud = true;
-                            ind.innerText = '☁️ Synced';
-                            ind.style.color = 'var(--done-color)';
-                        }
-                    } else {
-                        if(response.status === 401 || response.status === 403) ind.innerText = '☁️ Auth Error';
-                        else if(response.status === 404) ind.innerText = '☁️ Gist Not Found';
-                        else ind.innerText = '☁️ Sync Error';
-                        ind.style.color = 'var(--hp-color)';
-                    }
-                } catch (err) {
-                    ind.innerText = '☁️ Offline';
-                    ind.style.color = 'var(--a-color)';
-                }
-            } else {
-                ind.innerText = '☁️ Local Only';
-                ind.style.color = 'var(--muted)';
-            }
-
-
-            if (!loadedFromCloud) {
-                const saved = localStorage.getItem('frogTriageState');
-                if (saved) {
-                    try {
-                        const parsed = JSON.parse(saved);
-                        if (parsed && typeof parsed === 'object') state = { ...state, ...parsed };
-                    } catch (e) { console.error("Corrupt local save."); }
-                }
-            }
-
-
+        function normalizeState(base) {
+            state = { ...defaultState(), ...(base || {}) };
             state.tasks = state.tasks || [];
             state.habits = state.habits || [];
             state.dailies = state.dailies || [];
@@ -607,7 +782,8 @@
             state.xp = state.xp || 0;
             state.level = state.level || 1;
             state.lastLoginDate = state.lastLoginDate || getLocalTodayStr();
-
+            state.profileId = appMeta.activeProfileId;
+            if (typeof state.updatedAt !== 'number') state.updatedAt = Date.now();
 
             // V2.1 / V2.2 Migration: Ensure Dailies use lastCompletedDate and createdDate
             state.dailies.forEach(d => {
@@ -616,13 +792,11 @@
                     delete d.completed;
                 }
                 if (!d.createdDate) {
-                    d.createdDate = state.lastLoginDate; // Prevent retroactive penalty looping on old tasks
+                    d.createdDate = state.lastLoginDate;
                 }
             });
 
-
             // V2.4 migration: standardize every task's penalty/completion metadata.
-            // Legacy missedPenaltyApplied is converted to a conservative historical entry.
             state.tasks.forEach(t => {
                 if (!Array.isArray(t.penaltiesApplied)) {
                     t.penaltiesApplied = t.missedPenaltyApplied
@@ -637,43 +811,228 @@
                 if (!['todo', 'done'].includes(t.status)) t.status = 'todo';
                 if (typeof t.order !== 'number') t.order = 0;
             });
+        }
 
+        function readLocalStateRaw() {
+            const raw = localStorage.getItem(stateKey());
+            if (!raw) return null;
+            try { return JSON.parse(raw); } catch (e) { console.error('Corrupt local save.'); return null; }
+        }
 
+        function applyStateToUI() {
             applyTheme();
             updateSoundIcon();
             setDailyQuote();
             render();
             renderRoutines();
             updateGamificationUI();
-            
-            // Execute midnight check AFTER drawing initial UI to overlay seamlessly
-            checkMidnightReset();
         }
 
+        function isConflictModalOpen() {
+            return document.getElementById('conflict-overlay').style.display === 'flex';
+        }
+        function isDayModalOpen() {
+            const retro = document.getElementById('retro-overlay');
+            const report = document.getElementById('report-overlay');
+            return (retro && retro.style.display === 'flex') || (report && report.style.display === 'flex');
+        }
+
+        let conflictResolver = null;
+        function showConflictModal(message) {
+            return new Promise(resolve => {
+                conflictResolver = resolve;
+                const msg = document.getElementById('conflict-message');
+                if (msg) msg.textContent = message || 'This profile changed both on this device and in the cloud. What should we keep?';
+                document.getElementById('conflict-overlay').style.display = 'flex';
+            });
+        }
+        function resolveConflict(choice) {
+            document.getElementById('conflict-overlay').style.display = 'none';
+            const r = conflictResolver;
+            conflictResolver = null;
+            if (r) r(choice);
+        }
+        document.getElementById('btn-conflict-mine').addEventListener('click', () => resolveConflict('mine'));
+        document.getElementById('btn-conflict-cloud').addEventListener('click', () => resolveConflict('cloud'));
+        document.getElementById('btn-conflict-cancel').addEventListener('click', () => resolveConflict('cancel'));
+
+        function gistFileName(profileId) {
+            // Prefer profile-scoped filename; also accept legacy frog-triage-data.json on read.
+            return `frog-triage-${profileId || 'me'}.json`;
+        }
+
+        async function fetchCloudState(profile) {
+            if (!profile || !profile.githubToken || !profile.gistId) return { ok: false, reason: 'none' };
+            const response = await fetch(`https://api.github.com/gists/${profile.gistId}`, {
+                headers: { 'Authorization': `token ${profile.githubToken}` }
+            });
+            if (!response.ok) {
+                return { ok: false, status: response.status };
+            }
+            const gist = await response.json();
+            const preferred = gist.files[gistFileName(profile.id)]?.content;
+            const legacy = gist.files['frog-triage-data.json']?.content;
+            const content = preferred || legacy;
+            if (!content || content.trim() === '{}' ) return { ok: true, data: null };
+            const parsed = JSON.parse(content);
+            return { ok: true, data: parsed };
+        }
+
+        async function pushCloudState(profile, payload) {
+            if (!profile || !profile.githubToken || !profile.gistId) return false;
+            const body = {
+                files: {
+                    [gistFileName(profile.id)]: { content: JSON.stringify(payload, null, 2) }
+                }
+            };
+            // Keep legacy filename updated for "Me" for older installs
+            if (profile.id === 'me') {
+                body.files['frog-triage-data.json'] = { content: JSON.stringify(payload, null, 2) };
+            }
+            const response = await fetch(`https://api.github.com/gists/${profile.gistId}`, {
+                method: 'PATCH',
+                headers: { 'Authorization': `token ${profile.githubToken}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
+            return response.ok;
+        }
+
+        async function loadState() {
+            const ind = document.getElementById('cloud-indicator');
+            const profile = getActiveProfile();
+            const localRaw = readLocalStateRaw();
+            let chosen = localRaw;
+            let shouldPush = false;
+
+            if (profile && profile.githubToken && profile.gistId) {
+                try {
+                    ind.innerText = '☁️ Loading...';
+                    const cloud = await fetchCloudState(profile);
+                    if (!cloud.ok) {
+                        if (cloud.status === 401 || cloud.status === 403) ind.innerText = '☁️ Auth Error';
+                        else if (cloud.status === 404) ind.innerText = '☁️ Gist Not Found';
+                        else ind.innerText = '☁️ Sync Error';
+                        ind.style.color = 'var(--hp-color)';
+                    } else if (!cloud.data) {
+                        ind.innerText = '☁️ Synced';
+                        ind.style.color = 'var(--done-color)';
+                        if (localRaw) shouldPush = true;
+                    } else {
+                        const cloudData = cloud.data;
+                        // Wrong profile in cloud file — never silent-clobber
+                        if (cloudData.profileId && cloudData.profileId !== profile.id) {
+                            ind.innerText = '☁️ Profile mismatch';
+                            ind.style.color = 'var(--a-color)';
+                            showToast('Cloud data belongs to another profile. Check Gist ID.', true);
+                        } else {
+                            const localAt = (localRaw && localRaw.updatedAt) || 0;
+                            const cloudAt = cloudData.updatedAt || 0;
+                            const lastSync = profile.lastSyncedCloudAt || 0;
+                            const bothChanged = localAt > lastSync && cloudAt > lastSync && localAt !== cloudAt;
+
+                            if (bothChanged) {
+                                const choice = await showConflictModal(
+                                    `Conflict for "${profile.name}". Keep this device's tasks, use the cloud copy, or cancel.`
+                                );
+                                if (choice === 'mine') {
+                                    chosen = localRaw;
+                                    shouldPush = true;
+                                    ind.innerText = '☁️ Kept local';
+                                } else if (choice === 'cloud') {
+                                    chosen = cloudData;
+                                    ind.innerText = '☁️ Used cloud';
+                                } else {
+                                    chosen = localRaw;
+                                    ind.innerText = '☁️ Cancelled';
+                                    ind.style.color = 'var(--muted)';
+                                    normalizeState(chosen);
+                                    applyStateToUI();
+                                    return;
+                                }
+                                ind.style.color = 'var(--done-color)';
+                            } else if (cloudAt > localAt) {
+                                chosen = cloudData;
+                                ind.innerText = '☁️ Synced';
+                                ind.style.color = 'var(--done-color)';
+                            } else if (localAt > cloudAt) {
+                                chosen = localRaw;
+                                shouldPush = true;
+                                ind.innerText = '☁️ Synced';
+                                ind.style.color = 'var(--done-color)';
+                            } else {
+                                chosen = localRaw || cloudData;
+                                ind.innerText = '☁️ Synced';
+                                ind.style.color = 'var(--done-color)';
+                            }
+                            profile.lastSyncedCloudAt = Math.max(cloudAt, (chosen && chosen.updatedAt) || 0);
+                            persistMeta();
+                        }
+                    }
+                } catch (err) {
+                    ind.innerText = '☁️ Offline';
+                    ind.style.color = 'var(--a-color)';
+                }
+            } else {
+                ind.innerText = '☁️ Local Only';
+                ind.style.color = 'var(--muted)';
+            }
+
+            normalizeState(chosen);
+            applyStateToUI();
+
+            if (shouldPush) {
+                // Push local winner without waiting for user edit
+                clearTimeout(saveTimeout);
+                saveTimeout = setTimeout(() => syncToCloud(), 400);
+            }
+
+            // Execute midnight check AFTER drawing initial UI to overlay seamlessly
+            maybeCheckMidnight();
+        }
 
         let saveTimeout;
+        let autoBackupTimeout;
+        function exportableState() {
+            // Never include secrets — only app state
+            const { tasks, habits, dailies, theme, soundEnabled, xp, level, hp, lastLoginDate, profileId, updatedAt } = state;
+            return { tasks, habits, dailies, theme, soundEnabled, xp, level, hp, lastLoginDate, profileId, updatedAt };
+        }
+
         function saveState() {
-            localStorage.setItem('frogTriageState', JSON.stringify(state));
+            state.profileId = appMeta.activeProfileId;
+            state.updatedAt = Date.now();
+            localStorage.setItem(stateKey(), JSON.stringify(state));
+            scheduleAutoBackup();
 
-
-            if (appSettings.githubToken && appSettings.gistId) {
+            const profile = getActiveProfile();
+            if (profile && profile.githubToken && profile.gistId) {
                 const ind = document.getElementById('cloud-indicator');
                 ind.innerText = '☁️ Syncing...';
                 ind.style.color = 'var(--muted)';
-
-
                 clearTimeout(saveTimeout);
-                saveTimeout = setTimeout(async () => {
-                    try {
-                        const response = await fetch(`https://api.github.com/gists/${appSettings.gistId}`, {
-                            method: 'PATCH',
-                            headers: { 'Authorization': `token ${appSettings.githubToken}`, 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ files: { 'frog-triage-data.json': { content: JSON.stringify(state, null, 2) } } })
-                        });
-                        if (response.ok) { ind.innerText = '☁️ Synced'; ind.style.color = 'var(--done-color)'; }
-                        else { ind.innerText = '☁️ Sync Error'; ind.style.color = 'var(--hp-color)'; }
-                    } catch (err) { ind.innerText = '☁️ Sync Error'; ind.style.color = 'var(--hp-color)'; }
-                }, 1500); 
+                saveTimeout = setTimeout(() => syncToCloud(), 1500);
+            }
+        }
+
+        async function syncToCloud() {
+            const profile = getActiveProfile();
+            const ind = document.getElementById('cloud-indicator');
+            if (!profile || !profile.githubToken || !profile.gistId) return;
+            try {
+                const payload = exportableState();
+                const ok = await pushCloudState(profile, payload);
+                if (ok) {
+                    profile.lastSyncedCloudAt = payload.updatedAt || Date.now();
+                    persistMeta();
+                    ind.innerText = '☁️ Synced';
+                    ind.style.color = 'var(--done-color)';
+                } else {
+                    ind.innerText = '☁️ Sync Error';
+                    ind.style.color = 'var(--hp-color)';
+                }
+            } catch (err) {
+                ind.innerText = '☁️ Sync Error';
+                ind.style.color = 'var(--hp-color)';
             }
         }
 
@@ -689,7 +1048,13 @@
         }
 
 
+        function maybeCheckMidnight() {
+            if (isRollover || isDayModalOpen() || isConflictModalOpen()) return;
+            checkMidnightReset();
+        }
+
         function checkMidnightReset() {
+            if (isRollover || isDayModalOpen()) return;
             const todayStr = getLocalTodayStr();
             if (state.lastLoginDate !== todayStr) {
                 currentPendingPenalties = [];
@@ -1142,7 +1507,7 @@
 
 
         async function extractTasksFromImage(base64Data, mimeType) {
-            if (!appSettings.openRouterKey) throw new Error("API Key missing. Click ⚙️ to set it up.");
+            if (!appMeta.openRouterKey) throw new Error("API Key missing. Click ⚙️ to set it up.");
             const prompt = `Extract all written tasks from this image. Do not include any conversational text. Return a clean JSON array of strings, where each string is a task. Return ONLY the JSON array.`;
             
             const payload = {
@@ -1153,7 +1518,7 @@
 
             const response = await fetch(`https://openrouter.ai/api/v1/chat/completions`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${appSettings.openRouterKey}`, 'HTTP-Referer': window.location.href, 'X-Title': 'Frog Triage App' },
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${appMeta.openRouterKey}`, 'HTTP-Referer': window.location.href, 'X-Title': 'Frog Triage App' },
                 body: JSON.stringify(payload)
             });
 
@@ -1165,7 +1530,7 @@
 
 
         async function analyzeTasksWithGemini(tasksText) {
-            if (!appSettings.openRouterKey) throw new Error("API Key missing. Click ⚙️ to set it up.");
+            if (!appMeta.openRouterKey) throw new Error("API Key missing. Click ⚙️ to set it up.");
             const todayStr = getLocalTodayStr();
             const prompt = `Today is ${todayStr}.
             Categorize the following tasks into exactly one of these categories based on "Eat That Frog":
@@ -1186,7 +1551,7 @@
 
             const response = await fetch(`https://openrouter.ai/api/v1/chat/completions`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${appSettings.openRouterKey}`, 'HTTP-Referer': window.location.href, 'X-Title': 'Frog Triage App' },
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${appMeta.openRouterKey}`, 'HTTP-Referer': window.location.href, 'X-Title': 'Frog Triage App' },
                 body: JSON.stringify(payload)
             });
 
@@ -1312,7 +1677,14 @@
         };
 
 
-        function escapeHTML(str) { return str.replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+        function escapeHTML(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
 
 
         function render() {
@@ -1509,21 +1881,43 @@
 
 
         let undoTimeout;
+        function clearToasts() {
+            const container = document.getElementById('toast-container');
+            while (container.firstChild) container.removeChild(container.firstChild);
+        }
         function showUndoToast(actionId) {
             const container = document.getElementById('toast-container');
-            const msg = actionId === 'DELETE' ? 'Task deleted' : 'Task completed';
-            container.innerHTML = `<div class="toast"><span>${msg}</span><button onclick="performUndo('${actionId}')">Undo</button></div>`;
-            clearTimeout(undoTimeout); undoTimeout = setTimeout(() => { container.innerHTML = ''; }, 5000);
+            clearToasts();
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            const span = document.createElement('span');
+            span.textContent = actionId === 'DELETE' ? 'Task deleted' : 'Task completed';
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = 'Undo';
+            btn.addEventListener('click', () => window.performUndo(actionId));
+            toast.appendChild(span);
+            toast.appendChild(btn);
+            container.appendChild(toast);
+            clearTimeout(undoTimeout);
+            undoTimeout = setTimeout(clearToasts, 5000);
         }
         function showToast(msg, isError = false) {
             const container = document.getElementById('toast-container');
-            container.innerHTML = `<div class="toast ${isError ? 'error' : ''}"><span>${msg}</span></div>`;
-            clearTimeout(undoTimeout); undoTimeout = setTimeout(() => { container.innerHTML = ''; }, 4000);
+            clearToasts();
+            const toast = document.createElement('div');
+            toast.className = isError ? 'toast error' : 'toast';
+            const span = document.createElement('span');
+            span.textContent = String(msg ?? '');
+            toast.appendChild(span);
+            container.appendChild(toast);
+            clearTimeout(undoTimeout);
+            undoTimeout = setTimeout(clearToasts, 4000);
         }
         window.performUndo = (actionId) => {
-            if (actionId === 'DELETE' && state._lastDeleted) { state.tasks.push(state._lastDeleted); state._lastDeleted = null; playSound('edit'); } 
-            else { window.toggleTask(actionId, null); } 
-            document.getElementById('toast-container').innerHTML = ''; saveState(); render();
+            if (actionId === 'DELETE' && state._lastDeleted) { state.tasks.push(state._lastDeleted); state._lastDeleted = null; playSound('edit'); }
+            else { window.toggleTask(actionId, null); }
+            clearToasts(); saveState(); render();
         };
 
 
@@ -1633,9 +2027,225 @@
 
         window.addEventListener('resize', () => { const canvas = document.getElementById('confetti'); if(canvas) { canvas.width = window.innerWidth; canvas.height = window.innerHeight; } });
         
+        // --- Auto-backup (OneDrive-like; never stores secrets) ---
+        const IDB_NAME = 'frogTriageBackupDB';
+        const IDB_STORE = 'handles';
+
+        function openBackupDB() {
+            return new Promise((resolve, reject) => {
+                const req = indexedDB.open(IDB_NAME, 1);
+                req.onupgradeneeded = () => {
+                    const db = req.result;
+                    if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+                };
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+            });
+        }
+        async function idbGet(key) {
+            const db = await openBackupDB();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(IDB_STORE, 'readonly');
+                const req = tx.objectStore(IDB_STORE).get(key);
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+            });
+        }
+        async function idbSet(key, value) {
+            const db = await openBackupDB();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(IDB_STORE, 'readwrite');
+                const req = tx.objectStore(IDB_STORE).put(value, key);
+                req.onsuccess = () => resolve();
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        function formatBackupTime(ts) {
+            if (!ts) return 'never';
+            try {
+                return new Date(ts).toLocaleString();
+            } catch (e) { return 'unknown'; }
+        }
+        function updateBackupStatusUI() {
+            const el = document.getElementById('backup-status');
+            if (!el) return;
+            const folderNote = FS_SUPPORT ? 'Folder picks work in Chrome/Edge.' : 'This browser has no folder picker — using in-browser backups + Download.';
+            el.textContent = `Last backup: ${formatBackupTime(appMeta.lastBackupAt)}. ${folderNote}`;
+        }
+
+        function buildBackupPayload() {
+            return {
+                version: '2.4.1',
+                backedUpAt: new Date().toISOString(),
+                profileId: appMeta.activeProfileId,
+                profileName: (getActiveProfile() && getActiveProfile().name) || 'Me',
+                state: exportableState()
+            };
+        }
+
+        async function writeBackupToFolder(dirHandle, payload) {
+            const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+            const rotatingName = `frog-triage-backup-${stamp}.json`;
+            // Always refresh the latest pointer
+            const latest = await dirHandle.getFileHandle('frog-triage-backup.json', { create: true });
+            const latestWritable = await latest.createWritable();
+            await latestWritable.write(JSON.stringify(payload, null, 2));
+            await latestWritable.close();
+            // Dated copy
+            const dated = await dirHandle.getFileHandle(rotatingName, { create: true });
+            const datedWritable = await dated.createWritable();
+            await datedWritable.write(JSON.stringify(payload, null, 2));
+            await datedWritable.close();
+            // Prune older dated backups (best-effort)
+            try {
+                const datedFiles = [];
+                for await (const entry of dirHandle.values()) {
+                    if (entry.kind === 'file' && entry.name.startsWith('frog-triage-backup-') && entry.name.endsWith('.json') && entry.name !== 'frog-triage-backup.json') {
+                        datedFiles.push(entry.name);
+                    }
+                }
+                datedFiles.sort();
+                while (datedFiles.length > BACKUP_KEEP) {
+                    const oldName = datedFiles.shift();
+                    await dirHandle.removeEntry(oldName);
+                }
+            } catch (e) { /* prune is best-effort */ }
+        }
+
+        async function writeBackupToIndexedDB(payload) {
+            let list = (await idbGet('backupList')) || [];
+            list.unshift({ at: Date.now(), profileId: payload.profileId, data: payload });
+            list = list.slice(0, BACKUP_KEEP);
+            await idbSet('backupList', list);
+            await idbSet('latestBackup', payload);
+        }
+
+        async function performAutoBackup() {
+            if (!appMeta.autoBackupEnabled) return;
+            const payload = buildBackupPayload();
+            let wroteFolder = false;
+            if (FS_SUPPORT) {
+                try {
+                    const dirHandle = await idbGet('backupDirHandle');
+                    if (dirHandle) {
+                        const perm = await dirHandle.queryPermission({ mode: 'readwrite' });
+                        if (perm === 'granted' || (await dirHandle.requestPermission({ mode: 'readwrite' })) === 'granted') {
+                            await writeBackupToFolder(dirHandle, payload);
+                            wroteFolder = true;
+                        }
+                    }
+                } catch (e) {
+                    console.warn('Folder backup failed, using IndexedDB fallback', e);
+                }
+            }
+            try {
+                await writeBackupToIndexedDB(payload);
+            } catch (e) {
+                console.warn('IndexedDB backup failed', e);
+                if (!wroteFolder) return;
+            }
+            appMeta.lastBackupAt = Date.now();
+            persistMeta();
+            updateBackupStatusUI();
+        }
+
+        function scheduleAutoBackup() {
+            if (!appMeta.autoBackupEnabled) return;
+            clearTimeout(autoBackupTimeout);
+            autoBackupTimeout = setTimeout(() => {
+                performAutoBackup().catch(err => console.warn(err));
+            }, AUTO_BACKUP_DEBOUNCE_MS);
+        }
+
+        async function chooseBackupFolder() {
+            if (!FS_SUPPORT) {
+                showToast('Folder picker not available here. Use Download latest instead.', true);
+                return;
+            }
+            try {
+                const dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+                await idbSet('backupDirHandle', dirHandle);
+                appMeta.autoBackupEnabled = true;
+                document.getElementById('setting-autobackup').checked = true;
+                persistMeta();
+                await performAutoBackup();
+                showToast('Backup folder saved. Auto-backup is on.');
+            } catch (e) {
+                if (e && e.name === 'AbortError') return;
+                showToast('Could not choose folder.', true);
+            }
+        }
+
+        async function downloadLatestBackup() {
+            let payload = null;
+            try { payload = await idbGet('latestBackup'); } catch (e) {}
+            if (!payload) payload = buildBackupPayload();
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'frog-triage-backup.json';
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+            showToast('Backup downloaded.');
+        }
+
+        function restoreFromBackupPayload(payload) {
+            if (!payload || typeof payload !== 'object') throw new Error('Invalid backup file');
+            const incoming = payload.state || payload;
+            if (!incoming || typeof incoming !== 'object' || !Array.isArray(incoming.tasks)) {
+                throw new Error('Backup has no task data');
+            }
+            // Never import secrets even if an old backup somehow included them
+            delete incoming.openRouterKey;
+            delete incoming.githubToken;
+            delete incoming.gistId;
+            normalizeState(incoming);
+            state.profileId = appMeta.activeProfileId;
+            state.updatedAt = Date.now();
+            localStorage.setItem(stateKey(), JSON.stringify(state));
+            applyStateToUI();
+            scheduleAutoBackup();
+            const profile = getActiveProfile();
+            if (profile && profile.githubToken && profile.gistId) {
+                clearTimeout(saveTimeout);
+                saveTimeout = setTimeout(() => syncToCloud(), 400);
+            }
+            maybeCheckMidnight();
+        }
+
+        async function handleRestoreFile(file) {
+            const text = await file.text();
+            const payload = JSON.parse(text);
+            restoreFromBackupPayload(payload);
+            showToast('Restored from backup.');
+            closeSettings();
+        }
+
+        document.getElementById('btn-choose-backup-folder').addEventListener('click', chooseBackupFolder);
+        document.getElementById('btn-download-backup').addEventListener('click', downloadLatestBackup);
+        document.getElementById('btn-restore-backup').addEventListener('click', () => {
+            document.getElementById('restore-file-input').click();
+        });
+        document.getElementById('restore-file-input').addEventListener('change', async (e) => {
+            const file = e.target.files && e.target.files[0];
+            e.target.value = '';
+            if (!file) return;
+            try {
+                await handleRestoreFile(file);
+            } catch (err) {
+                showToast(err.message || 'Restore failed.', true);
+            }
+        });
+
         window.addEventListener('DOMContentLoaded', () => {
             loadSettings();
             loadState();
+            setInterval(maybeCheckMidnight, 60000);
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') maybeCheckMidnight();
+            });
+            window.addEventListener('focus', () => maybeCheckMidnight());
         });
     </script>
 </body>

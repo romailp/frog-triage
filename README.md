@@ -12,15 +12,39 @@ python3 -m http.server 8080
 
 Then visit http://localhost:8080
 
+## Profiles (Romi + partner)
+
+Use a **separate profile for each person** so tasks never overwrite each other:
+
+1. Open ⚙️ Settings → Profiles → type a name (e.g. your partner’s) → **Add**
+2. Switch profiles with the **Profile** dropdown in the header
+3. Each profile has its own local save and its own GitHub Gist ID (recommended: one Gist per person)
+
+Cloud sync compares timestamps. If both this device and the cloud changed, you’ll see **Keep mine / Use cloud / Cancel** — never a silent overwrite.
+
+## Auto-backup
+
+With **Enable auto-backup** on, the app writes a backup a few seconds after each change (OneDrive-style), containing tasks/habits/XP only — **never API keys or tokens**.
+
+- **Chrome / Edge:** click **Choose backup folder** once; backups go there as `frog-triage-backup.json` (plus a few dated copies).
+- **Safari / others:** folder picker isn’t available; backups stay in the browser, and you can **Download latest** or **Restore from file**.
+
 ## Settings (optional)
 
 In the app ⚙️ settings (stored only in your browser):
 
-- OpenRouter API key — AI triage and sticky-note image extraction
-- GitHub token + Gist ID — optional cloud sync of your task data
+- OpenRouter API key — AI triage and sticky-note image extraction (shared)
+- GitHub token + Gist ID — optional cloud sync (**per profile**)
+- Auto-backup folder / restore
 
-API keys are never committed in this repo.
+API keys are never committed in this repo and are never written into backup files.
+
+## Midnight while open
+
+If you leave the tab open past midnight, the new-day check also runs about every minute, when you return to the tab, and on window focus (without double-firing while a day-rollover dialog is open).
 
 ## Version
 
-Current tracked build: **V2.4 Stable (HD)**
+Current tracked build: **V2.4.1**
+
+Notable since V2.4: midnight-while-open checks, automatic backups, multi-profile isolation + sync conflict UI, safer toast/HTML escaping.
