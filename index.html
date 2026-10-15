@@ -267,6 +267,11 @@
         .lvl-card .lvl-big { font-size: 3rem; font-weight: 900; letter-spacing: 1px; color: #ffd84d; -webkit-text-stroke: 1.5px #3b4cca; }
         .lvl-card .lvl-sub { font-size: .95rem; font-weight: bold; opacity: .9; margin-top: 6px; }
         .lvl-hint { position: absolute; bottom: 24px; width: 100%; text-align: center; color: rgba(255,255,255,.65); font-size: .8rem; }
+        .lvl-poke { position: absolute; left: 50%; top: 40px; width: 160px; height: 160px; margin-left: -80px; object-fit: contain; opacity: 0; transform: scale(.1); filter: drop-shadow(0 0 18px rgba(255,255,255,.7)); z-index: 3; pointer-events: none; }
+        .lvl-poke.emerge { animation: pokeEmerge .55s cubic-bezier(.3,1.6,.6,1) forwards; }
+        .lvl-stage.has-poke .lvl-card { top: 210px; }
+        @keyframes pokeEmerge { from { opacity: 0; transform: scale(.1) translateY(60px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+        @media (prefers-reduced-motion: reduce) { .lvl-poke { display: none; } }
         @keyframes lvlFade { from { opacity: 0; } to { opacity: 1; } }
         @keyframes lvlFadeOut { to { opacity: 0; } }
         @keyframes pbDrop { from { transform: translateY(-120vh); } to { transform: translateY(0); } }
@@ -2066,6 +2071,7 @@
         function showLevelUpCelebration(level) {
             try {
                 const old = document.getElementById('lvl-overlay'); if (old) old.remove();
+                const t0 = performance.now();
                 const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
                 const ov = document.createElement('div');
                 ov.id = 'lvl-overlay'; ov.className = 'lvl-overlay';
@@ -2083,9 +2089,47 @@
                 const onKey = (e) => { if (e.key === 'Escape') close(); };
                 ov.addEventListener('click', close);
                 document.addEventListener('keydown', onKey);
-                const timer = setTimeout(close, reduce ? 2500 : 4200);
+                let timer = setTimeout(close, reduce ? 2500 : 4200);
                 playLevelUpJingle();
                 if (reduce) return;
+
+                // Pokémon emerges from the ball, then flies (FLIP) into #current-poke-img.
+                // Offline / image failure => skipped, card-only celebration.
+                try {
+                    const pokeId = ((Number(level) - 1) % 151) + 1;
+                    const src = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${pokeId}.png`;
+                    const pre = new Image();
+                    pre.onload = () => {
+                        if (closed) return;
+                        const stage = ov.querySelector('.lvl-stage');
+                        const pk = document.createElement('img');
+                        pk.className = 'lvl-poke'; pk.alt = ''; pk.src = src;
+                        stage.appendChild(pk); stage.classList.add('has-poke');
+                        const wait = Math.max(0, 1450 - (performance.now() - t0));
+                        setTimeout(() => {
+                            if (closed) return;
+                            pk.classList.add('emerge');
+                            setTimeout(() => {
+                                if (closed) return;
+                                const target = document.getElementById('current-poke-img');
+                                if (!target || !pk.animate) return;
+                                const a = pk.getBoundingClientRect(), b = target.getBoundingClientRect();
+                                if (!b.width || !b.height) return;
+                                const dx = (b.left + b.width / 2) - (a.left + a.width / 2);
+                                const dy = (b.top + b.height / 2) - (a.top + a.height / 2);
+                                const sc = Math.min(b.width / a.width, b.height / a.height);
+                                pk.classList.remove('emerge'); pk.style.opacity = '1'; pk.style.transform = 'none';
+                                const anim = pk.animate([
+                                    { transform: 'translate(0,0) scale(1)' },
+                                    { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - 60}px) scale(${(1 + sc) / 2})`, offset: 0.5 },
+                                    { transform: `translate(${dx}px, ${dy}px) scale(${sc})` }
+                                ], { duration: 900, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' });
+                                anim.onfinish = () => { clearTimeout(timer); timer = setTimeout(close, 250); };
+                            }, 1100);
+                        }, wait);
+                    };
+                    pre.src = src;
+                } catch (e) { /* skip fly */ }
 
                 // confetti burst from the ball, ~2.5s
                 const cv = ov.querySelector('.lvl-confetti'), cx = cv.getContext('2d');
