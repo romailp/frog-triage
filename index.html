@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Frog Triage V2.4.2</title>
+    <title>Frog Triage V2.4.3</title>
     <style>
         :root {
             --bg: #0f1115; --panel: #181c23; --panel2: #202631; --text: #f2f4f8;
@@ -250,11 +250,43 @@
         .checkbox-label { display: flex !important; align-items: center; gap: 8px; font-weight: 600; color: var(--text) !important; margin-bottom: 12px !important; }
         .modal select { width: 100%; padding: 10px; margin-bottom: 15px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2); color: var(--text); }
         @media (max-width: 1100px) { .board { grid-template-columns: 1fr; } .routine-section { grid-template-columns: 1fr; } }
+        /* V2.4.3 level-up Poké Ball celebration */
+        .lvl-overlay { position: fixed; inset: 0; z-index: 3000; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.72); cursor: pointer; animation: lvlFade .25s ease-out; }
+        @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .lvl-overlay { background: rgba(0,0,0,0.5); backdrop-filter: blur(8px) grayscale(.5); -webkit-backdrop-filter: blur(8px) grayscale(.5); } }
+        .lvl-overlay.closing { animation: lvlFadeOut .3s ease-in forwards; }
+        .lvl-confetti { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+        .lvl-stage { position: relative; width: 260px; height: 300px; display: flex; align-items: center; justify-content: center; }
+        .pb { position: absolute; width: 150px; height: 150px; top: 60px; animation: pbDrop .6s cubic-bezier(.3,1.5,.6,1) both, pbWobble .7s ease-in-out .6s 1 both; }
+        .pb-half { position: absolute; left: 0; width: 150px; height: 75px; border: 6px solid #111; box-sizing: border-box; overflow: hidden; }
+        .pb-top { top: 0; background: #e3262f; border-radius: 75px 75px 0 0; border-bottom-width: 5px; transform-origin: 10% 100%; animation: pbOpenTop .45s ease-in 1.35s forwards; }
+        .pb-bot { bottom: 0; background: #f4f4f4; border-radius: 0 0 75px 75px; border-top-width: 5px; transform-origin: 10% 0%; animation: pbOpenBot .45s ease-in 1.35s forwards; }
+        .pb-top::after { content: ''; position: absolute; left: 22px; top: 14px; width: 26px; height: 14px; border-radius: 50%; background: rgba(255,255,255,.45); transform: rotate(-30deg); }
+        .pb-btn { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; background: #fff; border: 7px solid #111; box-sizing: border-box; z-index: 2; animation: pbBtn .2s ease-in 1.2s 2 alternate, pbHide .2s linear 1.35s forwards; }
+        .pb-flash { position: absolute; left: 50%; top: 135px; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: radial-gradient(circle, #fff 0%, #fff6b0 40%, rgba(255,255,255,0) 70%); opacity: 0; animation: pbFlash .7s ease-out 1.4s forwards; pointer-events: none; }
+        .lvl-card { position: absolute; top: 95px; text-align: center; color: #fff; opacity: 0; transform: scale(.4); animation: lvlCard .5s cubic-bezier(.3,1.6,.6,1) 1.5s forwards; text-shadow: 0 3px 12px rgba(0,0,0,.6); }
+        .lvl-card .lvl-big { font-size: 3rem; font-weight: 900; letter-spacing: 1px; color: #ffd84d; -webkit-text-stroke: 1.5px #3b4cca; }
+        .lvl-card .lvl-sub { font-size: .95rem; font-weight: bold; opacity: .9; margin-top: 6px; }
+        .lvl-hint { position: absolute; bottom: 24px; width: 100%; text-align: center; color: rgba(255,255,255,.65); font-size: .8rem; }
+        @keyframes lvlFade { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes lvlFadeOut { to { opacity: 0; } }
+        @keyframes pbDrop { from { transform: translateY(-120vh); } to { transform: translateY(0); } }
+        @keyframes pbWobble { 0%,100% { transform: rotate(0); } 20% { transform: rotate(-18deg); } 45% { transform: rotate(14deg); } 70% { transform: rotate(-8deg); } }
+        @keyframes pbBtn { to { background: #fff38a; box-shadow: 0 0 16px #fff38a; } }
+        @keyframes pbHide { to { opacity: 0; } }
+        @keyframes pbOpenTop { to { transform: translateY(-60px) rotate(-35deg); opacity: .0; } }
+        @keyframes pbOpenBot { to { transform: translateY(60px) rotate(35deg); opacity: .0; } }
+        @keyframes pbFlash { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(14); } }
+        @keyframes lvlCard { to { opacity: 1; transform: scale(1); } }
+        @media (prefers-reduced-motion: reduce) {
+            .lvl-overlay, .lvl-overlay.closing { animation: none; }
+            .pb, .pb-flash { display: none; }
+            .lvl-card { animation: none; opacity: 1; transform: none; top: auto; position: relative; }
+        }
     </style>
 </head>
 <body>
     <header>
-        <div class="logo">🐸 Frog Triage V2.4.2</div>
+        <div class="logo">🐸 Frog Triage V2.4.3</div>
         <div class="header-controls">
             <div class="profile-switcher" title="Whose tasks are these?">
                 <label for="profile-select" style="font-size:0.8rem;color:var(--muted);font-weight:bold;">Profile</label>
@@ -1322,8 +1354,7 @@
                 leveledUp = true;
             }
             if (leveledUp) {
-                playSound('all-done');
-                fireConfetti();
+                showLevelUpCelebration(state.level);
                 showToast(`Level Up! You are now Level ${state.level} 🎉`);
             }
         }
@@ -2011,6 +2042,73 @@
 
 
         let confettiParticles = []; let confettiCtx; let confettiActive = false;
+        // --- V2.4.3 Level-up Poké Ball celebration ---
+        function playLevelUpJingle() {
+            if (!state.soundEnabled) return;
+            try {
+                initAudio();
+                const ctx = audioCtx, t0 = ctx.currentTime;
+                // "pop": quick downward sine sweep
+                const po = ctx.createOscillator(), pg = ctx.createGain();
+                po.type = 'sine'; po.frequency.setValueAtTime(900, t0 + 1.35); po.frequency.exponentialRampToValueAtTime(120, t0 + 1.47);
+                pg.gain.setValueAtTime(0.0001, t0); pg.gain.setValueAtTime(0.35, t0 + 1.35); pg.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.5);
+                po.connect(pg); pg.connect(ctx.destination); po.start(t0 + 1.35); po.stop(t0 + 1.52);
+                // rising chime: C5 E5 G5 C6
+                [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+                    const o = ctx.createOscillator(), g = ctx.createGain(), s = t0 + 1.5 + i * 0.11;
+                    o.type = 'triangle'; o.frequency.setValueAtTime(f, s);
+                    g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(0.22, s + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, s + 0.5);
+                    o.connect(g); g.connect(ctx.destination); o.start(s); o.stop(s + 0.55);
+                });
+            } catch (e) { /* audio blocked/unavailable: stay silent */ }
+        }
+
+        function showLevelUpCelebration(level) {
+            try {
+                const old = document.getElementById('lvl-overlay'); if (old) old.remove();
+                const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                const ov = document.createElement('div');
+                ov.id = 'lvl-overlay'; ov.className = 'lvl-overlay';
+                ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Level up');
+                ov.innerHTML = '<canvas class="lvl-confetti"></canvas><div class="lvl-stage"><div class="pb-flash"></div><div class="pb"><div class="pb-half pb-top"></div><div class="pb-half pb-bot"></div><div class="pb-btn"></div></div><div class="lvl-card"><div class="lvl-big"></div><div class="lvl-sub">Your Pokémon grew stronger! 🐸</div></div></div><div class="lvl-hint">Tap, click or press Esc to continue</div>';
+                ov.querySelector('.lvl-big').textContent = `Level ${Number(level) || ''}!`;
+                document.body.appendChild(ov);
+
+                let closed = false, raf = 0;
+                const close = () => {
+                    if (closed) return; closed = true;
+                    cancelAnimationFrame(raf); document.removeEventListener('keydown', onKey); clearTimeout(timer);
+                    ov.classList.add('closing'); setTimeout(() => ov.remove(), reduce ? 0 : 300);
+                };
+                const onKey = (e) => { if (e.key === 'Escape') close(); };
+                ov.addEventListener('click', close);
+                document.addEventListener('keydown', onKey);
+                const timer = setTimeout(close, reduce ? 2500 : 4200);
+                playLevelUpJingle();
+                if (reduce) return;
+
+                // confetti burst from the ball, ~2.5s
+                const cv = ov.querySelector('.lvl-confetti'), cx = cv.getContext('2d');
+                cv.width = window.innerWidth; cv.height = window.innerHeight;
+                const colors = ['#e3262f', '#ffd84d', '#3b4cca', '#37d67a', '#ffffff', '#ff9ad5'];
+                const parts = [];
+                for (let i = 0; i < 160; i++) parts.push({ x: Math.random() * cv.width, y: -Math.random() * cv.height * 0.6, w: 6 + Math.random() * 6, h: 8 + Math.random() * 8, c: colors[i % colors.length], vy: 2.5 + Math.random() * 3.5, vx: -1.5 + Math.random() * 3, r: Math.random() * 6.28, vr: -0.2 + Math.random() * 0.4 });
+                const start = performance.now() + 1350;
+                const frame = (now) => {
+                    cx.clearRect(0, 0, cv.width, cv.height);
+                    if (now >= start) {
+                        const fade = Math.max(0, 1 - Math.max(0, now - start - 2000) / 600);
+                        cx.globalAlpha = fade;
+                        parts.forEach(p => { p.y += p.vy; p.x += p.vx + Math.sin(p.y / 30); p.r += p.vr; cx.save(); cx.translate(p.x, p.y); cx.rotate(p.r); cx.fillStyle = p.c; cx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); cx.restore(); });
+                        if (fade <= 0) return;
+                    }
+                    raf = requestAnimationFrame(frame);
+                };
+                raf = requestAnimationFrame(frame);
+            } catch (e) { console.warn('Level-up celebration failed', e); }
+        }
+        window.showLevelUpCelebration = showLevelUpCelebration;
+
         function fireConfetti() {
             const canvas = document.getElementById('confetti'); if(!canvas) return; confettiCtx = canvas.getContext('2d'); canvas.width = window.innerWidth; canvas.height = window.innerHeight;
             confettiParticles = []; const colors = ['#ff5f6d', '#ffb84d', '#5ea8ff', '#37d67a', '#ffffff'];
