@@ -45,9 +45,11 @@ If you leave the tab open past midnight, the new-day check also runs about every
 
 ## Version
 
-Current tracked build: **V2.4.4**
+Current tracked build: **V2.4.5**
 
-V2.4.4: photo upload no longer fails with "not valid JSON". The AI calls now use an explicit list of free OpenRouter models (tried in order, max 3 attempts) instead of `openrouter/free`, and odd AI replies show a friendly message.
+V2.4.5: "Analyse & Triage" no longer gets stuck on 429 busy errors. Longer, mixed-provider free model lists; a busy model is skipped straight away, with at most one short wait and final retry (max 6 attempts, about 30s). A used-up daily free limit shows a clear message, and the button shows "Trying model 2 of 5…".
+
+V2.4.4: photo upload no longer fails with "not valid JSON". The AI calls now use an explicit list of free OpenRouter models (tried in order) instead of `openrouter/free`, and odd AI replies show a friendly message.
 
 V2.4.3: level-up Poké Ball celebration.
 
