@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Frog Triage V2.4.3</title>
+    <title>Frog Triage V2.4.4</title>
     <style>
         :root {
             --bg: #0f1115; --panel: #181c23; --panel2: #202631; --text: #f2f4f8;
@@ -291,7 +291,7 @@
 </head>
 <body>
     <header>
-        <div class="logo">🐸 Frog Triage V2.4.3</div>
+        <div class="logo">🐸 Frog Triage V2.4.4</div>
         <div class="header-controls">
             <div class="profile-switcher" title="Whose tasks are these?">
                 <label for="profile-select" style="font-size:0.8rem;color:var(--muted);font-weight:bold;">Profile</label>
@@ -1547,31 +1547,65 @@
         window.deleteDaily = (id) => { state.dailies = state.dailies.filter(d => d.id !== id); saveState(); renderRoutines(); playSound('delete'); };
 
 
-        async function extractTasksFromImage(base64Data, mimeType) {
+        // V2.4.4: explicit free models instead of "openrouter/free".
+        // "openrouter/free" picks a random free model, and one of them is a safety
+        // classifier that replies "User Safety: safe" instead of a task list.
+        // We try these in order (max 3 attempts) and skip any model that fails.
+        const VISION_MODELS = [
+            "google/gemma-4-31b-it:free",
+            "nvidia/nemotron-3.5-super-vl:free",
+            "google/gemma-4-26b-a4b-it:free"
+        ];
+        const TEXT_MODELS = [
+            "google/gemma-4-31b-it:free",
+            "nvidia/nemotron-3-super-120b-a12b:free",
+            "google/gemma-4-26b-a4b-it:free"
+        ];
+        const MAX_AI_ATTEMPTS = 3;
+        const NOT_A_TASK_LIST = "The AI reply wasn't a task list, please try again.";
+
+        // Calls OpenRouter with each model in turn until one gives back a usable array.
+        async function callOpenRouterForArray(models, messages, parse) {
             if (!appMeta.openRouterKey) throw new Error("API Key missing. Click ⚙️ to set it up.");
+            const tries = models.slice(0, MAX_AI_ATTEMPTS);
+            let lastProblem = NOT_A_TASK_LIST;
+            for (let i = 0; i < tries.length; i++) {
+                try {
+                    const response = await fetch(`https://openrouter.ai/api/v1/chat/completions`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${appMeta.openRouterKey}`, 'HTTP-Referer': window.location.href, 'X-Title': 'Frog Triage App' },
+                        // "models" lets OpenRouter fall back on its side too if this model is down.
+                        body: JSON.stringify({ model: tries[i], models: tries.slice(i), messages })
+                    });
+                    if (!response.ok) {
+                        if (response.status === 401) throw new Error("Your OpenRouter API key was rejected. Check it in ⚙️ Settings.");
+                        lastProblem = `The AI service is busy right now (${response.status}), please try again.`;
+                        console.warn(`[Frog Triage] ${tries[i]} returned ${response.status}, trying next model`);
+                        continue;
+                    }
+                    const data = await response.json();
+                    const result = parse(data?.choices?.[0]?.message?.content);
+                    if (Array.isArray(result)) return result;
+                    lastProblem = NOT_A_TASK_LIST;
+                    console.warn(`[Frog Triage] ${tries[i]} did not reply with a task list, trying next model`);
+                } catch (err) {
+                    if (err.message.startsWith("Your OpenRouter API key")) throw err;
+                    lastProblem = (err instanceof TypeError) ? "Couldn't reach the AI service. Check your internet and try again." : NOT_A_TASK_LIST;
+                    console.warn(`[Frog Triage] ${tries[i]} failed: ${err.message}`);
+                }
+            }
+            throw new Error(lastProblem);
+        }
+
+        async function extractTasksFromImage(base64Data, mimeType) {
             const prompt = `Extract all written tasks from this image. Do not include any conversational text. Return a clean JSON array of strings, where each string is a task. Return ONLY the JSON array.`;
-            
-            const payload = {
-                model: "openrouter/free", 
-                messages: [{ role: "user", content: [ { type: "text", text: prompt }, { type: "image_url", image_url: { url: base64Data } } ] }]
-            };
-
-
-            const response = await fetch(`https://openrouter.ai/api/v1/chat/completions`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${appMeta.openRouterKey}`, 'HTTP-Referer': window.location.href, 'X-Title': 'Frog Triage App' },
-                body: JSON.stringify(payload)
-            });
-
-
-            if (!response.ok) throw new Error(`API call failed (${response.status})`);
-            const data = await response.json();
-            return parseLLMJSON(data.choices[0]?.message?.content);
+            const messages = [{ role: "user", content: [ { type: "text", text: prompt }, { type: "image_url", image_url: { url: base64Data } } ] }];
+            const list = await callOpenRouterForArray(VISION_MODELS, messages, (content) => parseLLMJSON(content, { allowLines: true }));
+            return list.map(t => typeof t === 'string' ? t : t?.text).filter(t => typeof t === 'string' && t.trim());
         }
 
 
         async function analyzeTasksWithGemini(tasksText) {
-            if (!appMeta.openRouterKey) throw new Error("API Key missing. Click ⚙️ to set it up.");
             const todayStr = getLocalTodayStr();
             const prompt = `Today is ${todayStr}.
             Categorize the following tasks into exactly one of these categories based on "Eat That Frog":
@@ -1582,35 +1616,37 @@
             When the user mentions a specific day or date (e.g. "by Friday", "tomorrow"), calculate the exact YYYY-MM-DD date relative to ${todayStr}.
             If no date is mentioned, return null for dueDate.
             Return ONLY a valid JSON array: [{ "text": "Task description here", "category": "A", "dueDate": "YYYY-MM-DD" }]`;
-
-
-            const payload = {
-                model: "openrouter/free",
-                messages: [{ role: "user", content: prompt }]
-            };
-
-
-            const response = await fetch(`https://openrouter.ai/api/v1/chat/completions`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${appMeta.openRouterKey}`, 'HTTP-Referer': window.location.href, 'X-Title': 'Frog Triage App' },
-                body: JSON.stringify(payload)
-            });
-
-
-            if (!response.ok) throw new Error(`API call failed (${response.status})`);
-            const data = await response.json();
-            return parseLLMJSON(data.choices[0]?.message?.content);
+            return callOpenRouterForArray(TEXT_MODELS, [{ role: "user", content: prompt }], (content) => parseLLMJSON(content));
         }
 
 
-        function parseLLMJSON(content) {
-            if(!content) return [];
-            let text = content.trim();
+        // Turns an AI reply into an array. Returns null (never throws) when the reply isn't a task list.
+        // allowLines: for photos, a plain list of lines like "- Buy milk" is accepted too.
+        function parseLLMJSON(content, options = {}) {
+            if (typeof content !== 'string' || !content.trim()) return null;
+            // Remove ```json ... ``` fences if the model added them.
+            let text = content.replace(/```(?:json)?/gi, '').trim();
             const start = text.indexOf('['); const end = text.lastIndexOf(']');
-            if (start !== -1 && end !== -1 && end > start) { text = text.substring(start, end + 1); }
-            return JSON.parse(text);
+            if (start !== -1 && end > start) {
+                try {
+                    const parsed = JSON.parse(text.substring(start, end + 1));
+                    if (Array.isArray(parsed)) return parsed;
+                } catch (e) { /* not valid JSON, fall through */ }
+            }
+            if (options.allowLines) return linesToTasks(text);
+            return null;
         }
-        
+
+        // Fallback for photos: "1. Call mum" / "- Pay rent" lines become tasks,
+        // but only if the reply really looks like a list (not "User Safety: safe").
+        function linesToTasks(text) {
+            const rawLines = text.split('\n').map(l => l.trim()).filter(l => l);
+            const listLike = rawLines.filter(l => /^([-*•]|\d+[.)])\s+/.test(l));
+            if (listLike.length === 0 || listLike.length < rawLines.length / 2) return null;
+            const tasks = listLike.map(l => l.replace(/^([-*•]|\d+[.)])\s+/, '').replace(/^["']|["'],?$/g, '').trim()).filter(l => l);
+            return tasks.length ? tasks : null;
+        }
+
         function createTaskObj(item, categoryOverride = null, dueDateOverride = undefined) {
             const textValue = typeof item === 'string' ? item : item?.text;
             const category = categoryOverride || item?.category || 'B';
@@ -2223,7 +2259,7 @@
 
         function buildBackupPayload() {
             return {
-                version: '2.4.2',
+                version: '2.4.4',
                 backedUpAt: new Date().toISOString(),
                 profileId: appMeta.activeProfileId,
                 profileName: (getActiveProfile() && getActiveProfile().name) || 'Me',

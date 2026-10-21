@@ -45,6 +45,10 @@ If you leave the tab open past midnight, the new-day check also runs about every
 
 ## Version
 
-Current tracked build: **V2.4.2**
+Current tracked build: **V2.4.4**
+
+V2.4.4: photo upload no longer fails with "not valid JSON". The AI calls now use an explicit list of free OpenRouter models (tried in order, max 3 attempts) instead of `openrouter/free`, and odd AI replies show a friendly message.
+
+V2.4.3: level-up Poké Ball celebration.
 
 Notable since V2.4: gentler XP leveling, midnight-while-open checks, automatic backups, multi-profile isolation + sync conflict UI, safer toast/HTML escaping.
