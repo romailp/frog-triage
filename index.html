@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Frog Triage V2.4.5</title>
+    <title>Frog Triage V2.4.6</title>
     <style>
         :root {
             --bg: #0f1115; --panel: #181c23; --panel2: #202631; --text: #f2f4f8;
@@ -246,6 +246,9 @@
         .settings-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
         .settings-hint { font-size: 0.8rem; color: var(--muted); margin-bottom: 12px; line-height: 1.4; }
         .settings-status { font-size: 0.85rem; color: var(--muted); margin-bottom: 10px; }
+        /* V2.4.6 "Take a break" note + Resume button */
+        .break-note { font-size: 0.85rem; color: var(--muted); font-weight: bold; display: none; align-items: center; gap: 6px; }
+        .break-note button { padding: 2px 8px; font-size: 0.8rem; }
         .modal input[type="checkbox"] { width: auto; margin-right: 8px; margin-bottom: 0; }
         .checkbox-label { display: flex !important; align-items: center; gap: 8px; font-weight: 600; color: var(--text) !important; margin-bottom: 12px !important; }
         .modal select { width: 100%; padding: 10px; margin-bottom: 15px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2); color: var(--text); }
@@ -291,13 +294,17 @@
 </head>
 <body>
     <header>
-        <div class="logo">🐸 Frog Triage V2.4.5</div>
+        <div class="logo">🐸 Frog Triage V2.4.6</div>
         <div class="header-controls">
             <div class="profile-switcher" title="Whose tasks are these?">
                 <label for="profile-select" style="font-size:0.8rem;color:var(--muted);font-weight:bold;">Profile</label>
                 <select id="profile-select" aria-label="Active profile"></select>
             </div>
             <span class="cloud-indicator" id="cloud-indicator">☁️ Local Only</span>
+            <span class="break-note" id="break-note-header">
+                <span id="break-note-header-text"></span>
+                <button type="button" id="btn-resume-header">Resume</button>
+            </span>
             <button id="btn-settings" title="Settings">⚙️</button>
             <button id="theme-toggle" title="Toggle Theme">🌙</button>
             <button id="mute-toggle" title="Toggle Sound">🔊</button>
@@ -482,6 +489,20 @@
                 </div>
                 <input type="file" id="restore-file-input" accept="application/json,.json" style="display:none;">
                 <div class="settings-status" id="backup-status">Last backup: never</div>
+            </div>
+
+            <div class="settings-section">
+                <h3>🌴 Take a break</h3>
+                <p class="settings-hint">Hides the daily "Yesterday's Activity" catch-up question for the number of days you choose. Nothing else changes. Break days are never asked about later and never cost HP. Applies to this profile on all your synced devices.</p>
+                <div class="settings-status break-note-settings" id="break-note-settings" style="display:none;">
+                    <span id="break-note-settings-text"></span>
+                    <button type="button" id="btn-resume-settings">Resume</button>
+                </div>
+                <div class="settings-row" id="break-start-row">
+                    <label for="setting-break-days" style="margin:0;">Days</label>
+                    <select id="setting-break-days"></select>
+                    <button type="button" id="btn-start-break">Start break</button>
+                </div>
             </div>
 
             <div class="modal-actions">
@@ -803,6 +824,8 @@
                 level: 1,
                 hp: 50,
                 lastLoginDate: today,
+                pauseStartedOn: null, // V2.4.6: first day of a break (YYYY-MM-DD) or null
+                pausedUntil: null,    // V2.4.6: first day the catch-up question returns, or null
                 profileId: appMeta.activeProfileId,
                 updatedAt: Date.now()
             };
@@ -821,6 +844,14 @@
             state.lastLoginDate = state.lastLoginDate || getLocalTodayStr();
             state.profileId = appMeta.activeProfileId;
             if (typeof state.updatedAt !== 'number') state.updatedAt = Date.now();
+
+            // V2.4.6: break dates must be real YYYY-MM-DD dates. Anything else (or an old
+            // state without them) means "not on a break".
+            const isDateStr = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+            if (!isDateStr(state.pauseStartedOn) || !isDateStr(state.pausedUntil)) {
+                state.pauseStartedOn = null;
+                state.pausedUntil = null;
+            }
 
             // V2.1 / V2.2 Migration: Ensure Dailies use lastCompletedDate and createdDate
             state.dailies.forEach(d => {
@@ -863,6 +894,7 @@
             render();
             renderRoutines();
             updateGamificationUI();
+            renderBreakUI();
         }
 
         function isConflictModalOpen() {
@@ -1031,8 +1063,8 @@
         let autoBackupTimeout;
         function exportableState() {
             // Never include secrets — only app state
-            const { tasks, habits, dailies, theme, soundEnabled, xp, level, hp, lastLoginDate, profileId, updatedAt } = state;
-            return { tasks, habits, dailies, theme, soundEnabled, xp, level, hp, lastLoginDate, profileId, updatedAt };
+            const { tasks, habits, dailies, theme, soundEnabled, xp, level, hp, lastLoginDate, pauseStartedOn, pausedUntil, profileId, updatedAt } = state;
+            return { tasks, habits, dailies, theme, soundEnabled, xp, level, hp, lastLoginDate, pauseStartedOn, pausedUntil, profileId, updatedAt };
         }
 
         function saveState() {
@@ -1090,8 +1122,115 @@
             checkMidnightReset();
         }
 
+        // ---------- V2.4.6: Take a break ----------
+        // Dates are YYYY-MM-DD strings, so plain < and >= comparisons work.
+        // Rare case only: unreviewed days from BEFORE a break are still waiting when it ends.
+        // We remember the break days here so the catch-up list can skip them.
+        let breakDaysToSkip = null; // { from, to } or null
+
+        function isOnBreak() {
+            return !!(state.pauseStartedOn && state.pausedUntil && getLocalTodayStr() < state.pausedUntil);
+        }
+
+        // Turns '2026-12-08' into '8 Dec' (built by hand so it never depends on browser locale).
+        function formatBreakDate(dateStr) {
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            const parts = String(dateStr).split('-');
+            return `${parseInt(parts[2], 10)} ${months[parseInt(parts[1], 10) - 1]}`;
+        }
+
+        // Ends a break (it ran out, or Resume was pressed). Break days are skipped, not asked about.
+        function endBreak() {
+            const todayStr = getLocalTodayStr();
+            // The break counts up to today, or up to its end date if that came first.
+            const resumeDay = todayStr < state.pausedUntil ? todayStr : state.pausedUntil;
+            if (state.lastLoginDate >= state.pauseStartedOn) {
+                // Normal case: everything before the break was already reviewed.
+                if (state.lastLoginDate < resumeDay) state.lastLoginDate = resumeDay;
+            } else {
+                // Days from before the break are still unreviewed: keep them, skip only break days.
+                breakDaysToSkip = { from: state.pauseStartedOn, to: resumeDay };
+            }
+            state.pauseStartedOn = null;
+            state.pausedUntil = null;
+            saveState();
+            renderBreakUI();
+        }
+
+        // Shows or hides the "On a break until ..." notes (header + Settings).
+        function renderBreakUI() {
+            const onBreak = isOnBreak();
+            const text = onBreak ? `🌴 On a break until ${formatBreakDate(state.pausedUntil)}` : '';
+            const header = document.getElementById('break-note-header');
+            const settingsNote = document.getElementById('break-note-settings');
+            const startRow = document.getElementById('break-start-row');
+            if (!header || !settingsNote || !startRow) return;
+            header.style.display = onBreak ? 'inline-flex' : 'none';
+            settingsNote.style.display = onBreak ? 'flex' : 'none';
+            startRow.style.display = onBreak ? 'none' : 'flex';
+            document.getElementById('break-note-header-text').textContent = text; // textContent = XSS-safe
+            document.getElementById('break-note-settings-text').textContent = text;
+        }
+
+        function startBreak() {
+            if (isOnBreak()) return;
+            if (isDayModalOpen() || isRollover || isConflictModalOpen()) {
+                showToast('Finish the current day/sync dialog first.', true);
+                return;
+            }
+            const days = parseInt(document.getElementById('setting-break-days').value, 10);
+            if (!(days >= 1 && days <= 14)) { showToast('Pick 1 to 14 days.', true); return; }
+            const todayStr = getLocalTodayStr();
+            if (state.lastLoginDate !== todayStr) {
+                // Earlier days still need reviewing first, so they are not skipped by mistake.
+                closeSettings();
+                showToast('Answer the catch-up first, then start your break.', true);
+                maybeCheckMidnight();
+                return;
+            }
+            // Break covers today and the next days-1 days. The question returns on the day after.
+            const end = new Date(todayStr + 'T00:00:00');
+            end.setDate(end.getDate() + days);
+            state.pauseStartedOn = todayStr;
+            state.pausedUntil = getDateString(end);
+            saveState();
+            renderBreakUI();
+            closeSettings();
+            showToast(`Break started. Catch-up question returns on ${formatBreakDate(state.pausedUntil)}. 🌴`);
+        }
+
+        function resumeBreak() {
+            if (!state.pauseStartedOn || !state.pausedUntil) return;
+            if (isDayModalOpen() || isRollover || isConflictModalOpen()) {
+                showToast('Finish the current day/sync dialog first.', true);
+                return;
+            }
+            endBreak();
+            showToast('Welcome back! Break ended. 🐸');
+            maybeCheckMidnight(); // normal midnight check, break days are already skipped
+        }
+
+        (function setupBreakControls() {
+            const sel = document.getElementById('setting-break-days');
+            for (let i = 1; i <= 14; i++) {
+                const opt = document.createElement('option');
+                opt.value = String(i);
+                opt.textContent = i === 1 ? '1 day' : `${i} days`;
+                sel.appendChild(opt);
+            }
+            sel.value = '3';
+            document.getElementById('btn-start-break').addEventListener('click', startBreak);
+            document.getElementById('btn-resume-header').addEventListener('click', resumeBreak);
+            document.getElementById('btn-resume-settings').addEventListener('click', resumeBreak);
+        })();
+
         function checkMidnightReset() {
             if (isRollover || isDayModalOpen()) return;
+            if (state.pauseStartedOn && state.pausedUntil) {
+                // On a break: ask nothing and change nothing.
+                if (getLocalTodayStr() < state.pausedUntil) return;
+                endBreak(); // break ran out: skip break days, then carry on as normal
+            }
             const todayStr = getLocalTodayStr();
             if (state.lastLoginDate !== todayStr) {
                 currentPendingPenalties = [];
@@ -1105,6 +1244,12 @@
 
                 while (loopDate < todayDateObj) {
                     const missedDateStr = getDateString(loopDate);
+
+                    // V2.4.6: never ask about days that were part of a break.
+                    if (breakDaysToSkip && missedDateStr >= breakDaysToSkip.from && missedDateStr < breakDaysToSkip.to) {
+                        loopDate.setDate(loopDate.getDate() + 1);
+                        continue;
+                    }
 
 
                     // 1. Queue uncompleted Dailies.
@@ -1138,6 +1283,7 @@
                     showRetroactiveModal();
                 } else {
                     state.lastLoginDate = todayStr;
+                    breakDaysToSkip = null;
                     saveState();
                     showToast("New day started! No damage taken. 🎉");
                 }
@@ -1270,6 +1416,7 @@
 
             // Persist the completed/penalized state before presenting the report.
             state.lastLoginDate = pendingTodayStr;
+            breakDaysToSkip = null;
             saveState();
             render();
             renderRoutines();
@@ -2308,7 +2455,7 @@
 
         function buildBackupPayload() {
             return {
-                version: '2.4.5',
+                version: '2.4.6',
                 backedUpAt: new Date().toISOString(),
                 profileId: appMeta.activeProfileId,
                 profileName: (getActiveProfile() && getActiveProfile().name) || 'Me',
