@@ -45,7 +45,9 @@ If you leave the tab open past midnight, the new-day check also runs about every
 
 ## Version
 
-Current tracked build: **V2.4.6**
+Current tracked build: **V2.4.7**
+
+V2.4.7: "Analyse & Triage" fixed so it stops getting stuck. It tries live free OpenRouter models first, then falls back to two cheap paid models (gpt-4o-mini, gemini-2.5-flash-lite) using your OpenRouter credits. Each model has its own timeout (12s free / 15s paid, 55s total), dead free models were removed, and errors now say what really happened (bad key, no credits, rate limited, timed out) instead of always "busy".
 
 V2.4.6: new "Take a break" option in Settings. Pick 1-14 days and the daily "Yesterday's Activity" catch-up question is hidden for that long (header shows "On a break until ..." with a Resume button). Break days are never asked about later and never cost HP. The break is saved per profile and syncs through the Gist and backups.
 
