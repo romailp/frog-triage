@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Frog Triage V2.4.6</title>
+    <title>Frog Triage V2.4.7</title>
     <style>
         :root {
             --bg: #0f1115; --panel: #181c23; --panel2: #202631; --text: #f2f4f8;
@@ -294,7 +294,7 @@
 </head>
 <body>
     <header>
-        <div class="logo">🐸 Frog Triage V2.4.6</div>
+        <div class="logo">🐸 Frog Triage V2.4.7</div>
         <div class="header-controls">
             <div class="profile-switcher" title="Whose tasks are these?">
                 <label for="profile-select" style="font-size:0.8rem;color:var(--muted);font-weight:bold;">Profile</label>
@@ -472,6 +472,7 @@
                 <p class="settings-hint">OpenRouter is shared. GitHub token + Gist ID are saved for the <strong>active profile</strong> only.</p>
                 <label>OpenRouter API Key (For AI Triage)</label>
                 <input type="password" id="setting-openrouter" placeholder="sk-or-v1-...">
+                <p class="settings-hint">AI Triage tries free models first. If they are all busy, it uses a cheap paid model from your OpenRouter credits (a fraction of a penny per triage).</p>
                 <label>GitHub Personal Access Token (For Cloud Sync)</label>
                 <input type="password" id="setting-github" placeholder="ghp_...">
                 <label>GitHub Gist ID (this profile)</label>
@@ -1694,109 +1695,168 @@
         window.deleteDaily = (id) => { state.dailies = state.dailies.filter(d => d.id !== id); saveState(); renderRoutines(); playSound('delete'); };
 
 
-        // V2.4.5: explicit free models instead of "openrouter/free".
-        // "openrouter/free" picks a random free model, and one of them is a safety
-        // classifier that replies "User Safety: safe" instead of a task list.
-        // The lists mix providers, so one busy provider (429) doesn't block everything.
+        // V2.4.7: free models first, then cheap paid models as a safety net.
+        // Every model below was checked live on openrouter.ai (12 Dec 2026).
+        // "openrouter/free" is avoided on purpose: it picks a random free model, and one of
+        // them is a safety classifier that replies "User Safety: safe" instead of a task list.
+        // Free models are tried first (they cost nothing). If they're all busy, slow or
+        // rate-limited, the two paid models use your OpenRouter credits (a fraction of a penny
+        // per triage) so Analyse & Triage still finishes instead of getting stuck.
         const VISION_MODELS = [
             "google/gemma-4-31b-it:free",
             "nvidia/nemotron-3.5-super-vl:free",
-            "minimax/minimax-m3.1-flash:free",
-            "thinkingmachines/inkling-small:free",
-            "google/gemma-4-26b-a4b-it:free"
+            "google/gemma-4-26b-a4b-it:free",
+            "openai/gpt-4o-mini",
+            "google/gemini-2.5-flash-lite"
         ];
         const TEXT_MODELS = [
-            "nvidia/nemotron-3-super-120b-a12b:free",
-            "minimax/minimax-m3.1-flash:free",
             "google/gemma-4-31b-it:free",
-            "thinkingmachines/inkling:free",
-            "nvidia/nemotron-3.5-lightning:free"
+            "nvidia/nemotron-3.5-lightning:free",
+            "google/gemma-4-26b-a4b-it:free",
+            "openai/gpt-4o-mini",
+            "google/gemini-2.5-flash-lite"
         ];
-        const MAX_AI_ATTEMPTS = 6;          // 5 models + at most 1 final retry
-        const AI_TIME_BUDGET_MS = 30000;    // give up after about 30 seconds in total
+        const AI_FREE_TIMEOUT_MS = 12000;   // each free model gets 12s, then we move on
+        const AI_PAID_TIMEOUT_MS = 15000;   // each paid model gets 15s
+        const AI_TIME_BUDGET_MS = 55000;    // give up after about 55 seconds in total
         const NOT_A_TASK_LIST = "The AI reply wasn't a task list, please try again.";
         const DAILY_LIMIT_MSG = "Daily free AI limit reached on your OpenRouter key. It resets at midnight UTC, or add a few credits to OpenRouter to raise the limit.";
+        const AI_KEY_REJECTED_MSG = "Your OpenRouter API key was rejected (401). Check it in ⚙️ Settings.";
 
-        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+        // Most useful problem first: when every model fails, we show the first kind found here.
+        const AI_PROBLEM_ORDER = ['credits', 'forbidden', 'daily', 'rate', 'timeout', 'server', 'missing', 'badrequest', 'network', 'badreply'];
 
-        // True when OpenRouter says the key used up its free requests for the day.
-        function isDailyLimitError(bodyText) {
-            return /free-models-per-day|per[- ]day|daily|requests? per day/i.test(bodyText || '');
+        // A short, safe snippet of what OpenRouter actually said (never anything secret).
+        function aiErrorSnippet(bodyText) {
+            let msg = '';
+            try {
+                const j = JSON.parse(bodyText);
+                const e = j && j.error;
+                msg = (e && (typeof e === 'string' ? e : e.message)) || (j && j.message) || '';
+            } catch (e) { msg = ''; }
+            if (typeof msg !== 'string') msg = '';
+            msg = msg.replace(/\s+/g, ' ').trim();
+            return msg.length > 140 ? msg.slice(0, 137) + '…' : msg;
         }
 
-        // Calls OpenRouter with each model in turn until one gives back a usable array.
-        // - 429 / 5xx / timeout / bad reply: move straight on to the next model.
-        // - Daily free limit hit: stop at once (every other free model would fail too).
-        // - One short wait + final retry only if Retry-After <= 5s, or the last model said 429.
+        // Turns an HTTP status (and the reply body) into { kind, status, detail }.
+        function classifyAiFailure(status, bodyText) {
+            const detail = aiErrorSnippet(bodyText);
+            let kind = 'badreply';
+            if (status === 401) kind = 'auth';
+            else if (status === 402) kind = 'credits';
+            else if (status === 403) kind = 'forbidden';
+            else if (status === 404) kind = 'missing';
+            else if (status === 429) kind = /free-models-per-day|per[- ]day|daily|requests? per day/i.test(bodyText || '') ? 'daily' : 'rate';
+            else if (status >= 500) kind = 'server';
+            else if (status >= 400) kind = 'badrequest';
+            return { kind, status, detail };
+        }
+
+        function aiProblemMessage(p) {
+            const said = p.detail ? ' OpenRouter said: "' + p.detail + '"' : '';
+            switch (p.kind) {
+                case 'credits': return "OpenRouter says your account has no credits left (402). Add credits at openrouter.ai/credits." + said;
+                case 'forbidden': return "OpenRouter blocked this request (403). Your key may have hit its spending limit or been disabled. Check it at openrouter.ai/keys." + said;
+                case 'daily': return DAILY_LIMIT_MSG;
+                case 'rate': return "OpenRouter is rate limiting the AI models (429). Wait a minute and try again." + said;
+                case 'timeout': return "The AI took too long to answer (timed out). Please try again.";
+                case 'server': return "The AI service had a problem (" + p.status + "). Please try again in a minute." + said;
+                case 'missing': return "The AI models aren't available right now (404). Please try again later." + said;
+                case 'badrequest': return "OpenRouter rejected the request (" + p.status + ")." + said;
+                case 'network': return "Couldn't reach the AI service. Check your internet and try again.";
+                default: return NOT_A_TASK_LIST + (p.detail ? ' OpenRouter said: "' + p.detail + '"' : '');
+            }
+        }
+
+        // The reply text can be a plain string, or a list of parts like [{type:'text', text:'...'}].
+        function aiContentToText(content) {
+            if (typeof content === 'string') return content;
+            if (Array.isArray(content)) {
+                return content.map(part => typeof part === 'string' ? part : (part && typeof part.text === 'string' ? part.text : '')).join('');
+            }
+            return '';
+        }
+
+        // Calls OpenRouter with each model in turn (free first) until one gives back a usable array.
+        // - Each model has its own timeout, so one slow model can't use up the whole time.
+        // - 400 / 402 / 403 / 404 / 429 / 5xx / timeout / network error / bad reply: next model.
+        // - 401 (bad key): stop at once, every other model would fail the same way.
+        // - Daily free limit hit: skip the remaining free models and go straight to the paid ones.
         // onProgress(n, total) lets the screen show "Trying model n of total…".
         async function callOpenRouterForArray(models, messages, parse, onProgress) {
             if (!appMeta.openRouterKey) throw new Error("API Key missing. Click ⚙️ to set it up.");
             const deadline = Date.now() + AI_TIME_BUDGET_MS;
-            let attempts = 0, usedFinalRetry = false, busyCount = 0, lastProblem = NOT_A_TASK_LIST;
-            let i = 0;
-            while (i < models.length && attempts < MAX_AI_ATTEMPTS && Date.now() < deadline) {
+            const problems = [];
+            let dailyLimitHit = false;
+            for (let i = 0; i < models.length; i++) {
                 const model = models[i];
-                attempts++;
+                const isFree = model.endsWith(':free');
+                if (isFree && dailyLimitHit) continue;
+                const remaining = deadline - Date.now();
+                if (remaining < 1500) break;
                 if (onProgress) onProgress(i + 1, models.length);
                 const controller = new AbortController();
-                const timer = setTimeout(() => controller.abort(), Math.max(1000, deadline - Date.now()));
-                let retryAfterSec = null, wasBusy = false;
+                const timer = setTimeout(() => controller.abort(), Math.min(isFree ? AI_FREE_TIMEOUT_MS : AI_PAID_TIMEOUT_MS, remaining));
                 try {
-                    const response = await fetch(`https://openrouter.ai/api/v1/chat/completions`, {
+                    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
                         method: 'POST',
                         signal: controller.signal,
-                        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${appMeta.openRouterKey}`, 'HTTP-Referer': window.location.href, 'X-Title': 'Frog Triage App' },
-                        // "models" lets OpenRouter fall back on its side too (it accepts up to 3).
-                        body: JSON.stringify({ model, models: models.slice(i, i + 3), messages })
+                        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + appMeta.openRouterKey, 'HTTP-Referer': window.location.href, 'X-Title': 'Frog Triage App' },
+                        body: JSON.stringify({ model, messages })
                     });
                     if (!response.ok) {
                         const bodyText = await response.text().catch(() => '');
-                        if (response.status === 401) throw new Error("Your OpenRouter API key was rejected. Check it in ⚙️ Settings.");
-                        if (response.status === 429 && isDailyLimitError(bodyText)) throw new Error(DAILY_LIMIT_MSG);
-                        if (response.status === 429 || response.status >= 500) {
-                            wasBusy = true;
-                            const ra = parseFloat(response.headers.get('Retry-After'));
-                            if (!isNaN(ra)) retryAfterSec = ra;
-                        }
-                        lastProblem = `The AI service is busy right now (${response.status}), please try again.`;
-                        console.warn(`[Frog Triage] ${model} returned ${response.status}, trying next model`);
-                    } else {
-                        const data = await response.json();
-                        const result = parse(data?.choices?.[0]?.message?.content);
-                        if (Array.isArray(result)) return result;
-                        lastProblem = NOT_A_TASK_LIST;
-                        console.warn(`[Frog Triage] ${model} did not reply with a task list, trying next model`);
+                        const p = classifyAiFailure(response.status, bodyText);
+                        if (p.kind === 'auth') { const e = new Error(AI_KEY_REJECTED_MSG); e.fatal = true; throw e; }
+                        if (p.kind === 'daily') dailyLimitHit = true;
+                        problems.push(p);
+                        console.warn('[Frog Triage] ' + model + ' returned ' + response.status + ', trying next model');
+                        continue;
                     }
+                    const data = await response.json();
+                    if (data && data.error) {
+                        // OpenRouter can answer HTTP 200 with an error inside.
+                        const code = Number(data.error.code) || 200;
+                        const p = classifyAiFailure(code, JSON.stringify(data));
+                        if (p.kind === 'auth') { const e = new Error(AI_KEY_REJECTED_MSG); e.fatal = true; throw e; }
+                        if (p.kind === 'daily') dailyLimitHit = true;
+                        problems.push(p);
+                        console.warn('[Frog Triage] ' + model + ' returned an error inside a 200 reply, trying next model');
+                        continue;
+                    }
+                    const msg = data && data.choices && data.choices[0] && data.choices[0].message;
+                    const contentText = aiContentToText(msg && msg.content);
+                    let result = null;
+                    if (contentText.trim()) {
+                        result = parse(contentText, { fromReasoning: false });
+                    } else if (msg) {
+                        // Some reasoning models leave "content" empty and put the answer in "reasoning".
+                        const reasoningText = [msg.reasoning, msg.reasoning_content].find(t => typeof t === 'string' && t.trim());
+                        if (reasoningText) result = parse(reasoningText, { fromReasoning: true });
+                    }
+                    if (Array.isArray(result)) return result;
+                    problems.push({ kind: 'badreply', status: 200, detail: '' });
+                    console.warn('[Frog Triage] ' + model + ' did not reply with a task list, trying next model');
                 } catch (err) {
-                    if (err.message === DAILY_LIMIT_MSG || err.message.startsWith("Your OpenRouter API key")) throw err;
-                    if (err.name === 'AbortError') { wasBusy = true; lastProblem = "The AI took too long to answer, please try again."; }
-                    else lastProblem = (err instanceof TypeError) ? "Couldn't reach the AI service. Check your internet and try again." : NOT_A_TASK_LIST;
-                    console.warn(`[Frog Triage] ${model} failed: ${err.message}`);
+                    if (err.fatal) throw err;
+                    if (err.name === 'AbortError') problems.push({ kind: 'timeout', status: 0, detail: '' });
+                    else if (err instanceof TypeError) problems.push({ kind: 'network', status: 0, detail: '' });
+                    else problems.push({ kind: 'badreply', status: 0, detail: '' });
+                    console.warn('[Frog Triage] ' + model + ' failed: ' + err.message);
                 } finally { clearTimeout(timer); }
-                if (wasBusy) busyCount++;
-
-                // One short wait and a final retry of this same model, only once per run.
-                const isLast = i === models.length - 1;
-                const shortRetryAfter = retryAfterSec !== null && retryAfterSec <= 5;
-                if (wasBusy && !usedFinalRetry && (shortRetryAfter || isLast) && attempts < MAX_AI_ATTEMPTS) {
-                    const waitMs = Math.min(4000, Math.max(2000, (retryAfterSec || 3) * 1000));
-                    if (Date.now() + waitMs < deadline) {
-                        usedFinalRetry = true;
-                        await sleep(waitMs);
-                        busyCount--; // same model is retried, so don't count it twice
-                        continue; // same i = retry this model
-                    }
-                }
-                i++;
             }
-            if (busyCount >= models.length) throw new Error(`All ${models.length} free AI models are busy right now. Please try again in a minute.`);
-            throw new Error(lastProblem);
+            for (const kind of AI_PROBLEM_ORDER) {
+                const p = problems.find(x => x.kind === kind);
+                if (p) throw new Error(aiProblemMessage(p));
+            }
+            throw new Error(aiProblemMessage({ kind: 'timeout', status: 0, detail: '' }));
         }
 
         async function extractTasksFromImage(base64Data, mimeType, onProgress) {
             const prompt = `Extract all written tasks from this image. Do not include any conversational text. Return a clean JSON array of strings, where each string is a task. Return ONLY the JSON array.`;
             const messages = [{ role: "user", content: [ { type: "text", text: prompt }, { type: "image_url", image_url: { url: base64Data } } ] }];
-            const list = await callOpenRouterForArray(VISION_MODELS, messages, (content) => parseLLMJSON(content, { allowLines: true }), onProgress);
+            const list = await callOpenRouterForArray(VISION_MODELS, messages, (content, o) => parseLLMJSON(content, { allowLines: !(o && o.fromReasoning) }), onProgress);
             return list.map(t => typeof t === 'string' ? t : t?.text).filter(t => typeof t === 'string' && t.trim());
         }
 
@@ -2455,7 +2515,7 @@
 
         function buildBackupPayload() {
             return {
-                version: '2.4.6',
+                version: '2.4.7',
                 backedUpAt: new Date().toISOString(),
                 profileId: appMeta.activeProfileId,
                 profileName: (getActiveProfile() && getActiveProfile().name) || 'Me',
