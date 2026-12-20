@@ -2,7 +2,11 @@
 <html lang="en" data-theme="dark">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="icon" type="image/png" href="./icons/icon-192.png">
     <title>Frog Triage V2.4.7</title>
     <link rel="manifest" href="./manifest.json">
     <meta name="theme-color" content="#0f1115">
@@ -293,6 +297,183 @@
             .pb, .pb-flash { display: none; }
             .lvl-card { animation: none; opacity: 1; transform: none; top: auto; position: relative; }
         }
+        /* ============================================================
+           Mobile tabs (feature/mobile-tabs)
+           Phones and narrow windows (<= 768px wide) get a compact player
+           bar at the top and a thumb-friendly tab bar at the bottom.
+           Anything wider keeps the original desktop layout unchanged.
+           The tab bar is hidden by default, so desktop never sees it.
+           ============================================================ */
+        .mobile-tabbar { display: none; }
+
+        @media (max-width: 768px) {
+            :root { --mtab-h: 62px; }
+
+            html, body { overscroll-behavior: none; }
+            body {
+                min-height: 100vh;
+                min-height: 100dvh;
+                padding-bottom: 0;
+                padding-left: env(safe-area-inset-left, 0px);
+                padding-right: env(safe-area-inset-right, 0px);
+            }
+
+            /* Compact header: logo on one line, controls on the next */
+            header { padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px; gap: 6px 10px; }
+            .logo { font-size: 1.15rem; }
+            .header-controls { gap: 6px; width: 100%; justify-content: flex-start; }
+            .header-controls button { min-width: 44px; min-height: 44px; padding: 6px 10px; }
+            .profile-switcher select { min-height: 44px; max-width: 42vw; }
+            .cloud-indicator { font-size: 0.78rem; }
+            .break-note { flex-wrap: wrap; }
+
+            .container { padding: 10px 10px 16px; padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
+            .container, .panel, .routine-list, .modal, .drawer-content { overscroll-behavior-y: contain; }
+
+            /* The celebration confetti canvas sits in the page flow and adds a blank
+               screen-height of empty space below the content. On phones, float it over
+               the page instead so scrolling stops at the real end of the content. */
+            #confetti { position: fixed; inset: 0; pointer-events: none; }
+            .top { gap: 10px; }
+
+            /* Compact player status bar: small sprite, level, XP and HP side by side */
+            .progress-panel {
+                flex: 1 1 100%; padding: 10px 12px;
+                display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; align-items: center;
+            }
+            .pokemon-level-container {
+                grid-row: 1 / span 2; width: auto; margin: 0; padding: 4px 10px 4px 4px; gap: 8px;
+            }
+            .current-pokemon { gap: 8px; }
+            .current-pokemon img { width: 52px; height: 52px; }
+            .next-pokemon { display: none; }
+            .level-text { font-size: 0.68rem; letter-spacing: 1px; white-space: nowrap; }
+            .poke-name { font-size: 0.95rem; max-width: 26vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .stat-group { margin-bottom: 0; }
+            .stat-header { font-size: 0.66rem; margin-bottom: 3px; letter-spacing: 0.5px; gap: 6px; }
+            .stat-header span:last-child { white-space: nowrap; }
+            .bar-container { height: 8px; }
+
+            /* Panels: tighter padding so more fits on screen */
+            .panel { padding: 14px; border-radius: 14px; }
+            .input-panel { flex: 1 1 100%; min-width: 0; }
+            .panel h2 { margin-bottom: 12px; font-size: 1.2rem; }
+            .quote-box { margin-bottom: 14px; padding: 10px 12px; font-size: 0.9rem; }
+            .input-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+            textarea { min-height: 120px; }
+            .dropzone { min-height: 80px; }
+            .routine-section { gap: 12px; margin-top: 0; }
+            .routine-col { padding: 14px; border-radius: 14px; }
+            .routine-list { max-height: none; }
+            .board-header { display: none; }
+            .board { grid-template-columns: minmax(0, 1fr); }
+            .column { min-height: 220px; border-radius: 14px; }
+            .drawer { margin-top: 0; border-radius: 14px; }
+            .drawer-head { flex-wrap: wrap; gap: 8px; padding: 12px 14px; }
+            .drawer-head button { min-height: 44px; }
+
+            /* Anything a finger taps should be at least 44px tall */
+            .actions button, .add-routine-form button, .icon-btn, .cat-override,
+            .modal-actions button, .settings-row button, .toast button { min-height: 44px; }
+            .btn-habit { width: 44px; height: 44px; }
+            .daily-check { width: 44px; height: 44px; }
+            .add-routine-form input, .add-routine-form select, .modal input, .modal select { min-height: 44px; }
+            .task-actions { padding-left: 0; }
+
+            /* Habit/daily delete "x" only appears on hover, which touch screens don't have */
+            .routine-delete { opacity: 0.85; width: 26px; height: 26px; }
+
+            /* 16px text in fields stops iPhone Safari zooming in when you tap a box */
+            input, select, textarea, .add-routine-form input[type="text"], .add-routine-form select,
+            .add-routine-form input[type="date"], .task-edit-input, .task-edit-date, .cat-override,
+            .profile-switcher select, .modal input, .modal select { font-size: 16px; }
+
+            /* Snappy taps, no grey flash, and a small press-down as feedback */
+            button, .mobile-tab, .daily-check, .routine-delete, .dropzone, summary {
+                touch-action: manipulation;
+                -webkit-tap-highlight-color: transparent;
+            }
+            button:active, .mobile-tab:active, .daily-check:active { transform: scale(0.96); filter: brightness(1.15); }
+
+            /* Show only the sections that belong to the active tab */
+            body[data-mtab="dump"] .routine-section,
+            body[data-mtab="dump"] .board,
+            body[data-mtab="dump"] .drawer { display: none; }
+
+            body[data-mtab="a"] .input-panel,
+            body[data-mtab="a"] .routine-section,
+            body[data-mtab="a"] .drawer,
+            body[data-mtab="a"] .column.col-b,
+            body[data-mtab="a"] .column.col-c { display: none; }
+
+            body[data-mtab="b"] .input-panel,
+            body[data-mtab="b"] .routine-section,
+            body[data-mtab="b"] .drawer,
+            body[data-mtab="b"] .column.col-a,
+            body[data-mtab="b"] .column.col-c { display: none; }
+
+            body[data-mtab="c"] .input-panel,
+            body[data-mtab="c"] .routine-section,
+            body[data-mtab="c"] .column.col-a,
+            body[data-mtab="c"] .column.col-b { display: none; }
+            body[data-mtab="c"] .drawer { margin-top: 12px; }
+
+            body[data-mtab="habits"] .top,
+            body[data-mtab="habits"] .board,
+            body[data-mtab="habits"] .drawer { display: none; }
+
+            /* Bottom tab bar (thumb zone) */
+            .mobile-tabbar {
+                display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px;
+                position: fixed; left: 0; right: 0; bottom: 0; z-index: 100;
+                min-height: 56px; user-select: none; -webkit-user-select: none;
+                background: var(--bg); border-top: 1px solid var(--border);
+                padding: 4px max(4px, env(safe-area-inset-right, 0px)) calc(4px + env(safe-area-inset-bottom, 0px)) max(4px, env(safe-area-inset-left, 0px));
+                box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.25);
+            }
+            .mobile-tab {
+                position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+                gap: 2px; min-height: 54px; min-width: 0; padding: 4px 2px;
+                background: transparent; border-radius: 12px; color: var(--muted);
+                font-size: 0.68rem; font-weight: 700; line-height: 1.1;
+            }
+            .mobile-tab:hover { transform: none; filter: none; }
+            .mobile-tab .mtab-ico { font-size: 1.25rem; line-height: 1; }
+            .mobile-tab .mtab-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            /* Active tab is shown by colour AND a bar on top, not colour alone */
+            .mobile-tab[aria-selected="true"] { color: var(--text); background: var(--panel2); }
+            .mobile-tab[aria-selected="true"]::before {
+                content: ''; position: absolute; top: 0; left: 28%; right: 28%; height: 3px;
+                border-radius: 0 0 3px 3px; background: var(--done-color);
+            }
+            .mobile-tab[data-mtab="a"][aria-selected="true"]::before { background: var(--a-color); }
+            .mobile-tab[data-mtab="b"][aria-selected="true"]::before { background: var(--b-color); }
+            .mobile-tab[data-mtab="c"][aria-selected="true"]::before { background: var(--c-color); }
+            .mobile-tab .mtab-badge {
+                position: absolute; top: 3px; left: calc(50% + 6px);
+                min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+                background: var(--a-color); color: #fff; font-size: 0.66rem; font-weight: 800;
+                display: flex; align-items: center; justify-content: center;
+                border: 2px solid var(--panel);
+            }
+            .mobile-tab .mtab-badge[hidden] { display: none; }
+            .mobile-tab[data-mtab="b"] .mtab-badge { background: var(--b-color); color: #000; }
+            .mobile-tab[data-mtab="c"] .mtab-badge { background: var(--c-color); color: #000; }
+            .mobile-tab[data-mtab="habits"] .mtab-badge { background: var(--done-color); color: #000; }
+
+            /* Toasts sit above the tab bar instead of behind it */
+            .toast-container { bottom: calc(var(--mtab-h) + env(safe-area-inset-bottom, 0px) + 12px); right: 12px; left: 12px; }
+
+            /* When the on-screen keyboard is open it covers the bottom of the screen,
+               so tuck the tab bar away until the keyboard closes */
+            body.mtab-keyboard .mobile-tabbar { display: none; }
+            body.mtab-keyboard { padding-bottom: 16px; }
+        }
+
+        /* Installed app (opened from the home screen): a touch more breathing room at the top */
+        @media (max-width: 768px) and (display-mode: standalone) {
+            header { padding-top: calc(10px + env(safe-area-inset-top, 0px)); }
+        }
     </style>
 </head>
 <body>
@@ -449,6 +630,15 @@
         </div>
     </div>
 
+
+    <!-- Mobile bottom tab bar: only shown on narrow screens (see "Mobile tabs" CSS) -->
+    <nav class="mobile-tabbar" id="mobile-tabbar" role="tablist" aria-label="Frog Triage sections">
+        <button type="button" class="mobile-tab" role="tab" data-mtab="dump" aria-selected="true"><span class="mtab-ico" aria-hidden="true">📝</span><span class="mtab-label">Dump</span></button>
+        <button type="button" class="mobile-tab" role="tab" data-mtab="a" aria-selected="false"><span class="mtab-ico" aria-hidden="true">🐸</span><span class="mtab-label">A · Frogs</span><span class="mtab-badge" hidden>0</span></button>
+        <button type="button" class="mobile-tab" role="tab" data-mtab="b" aria-selected="false"><span class="mtab-ico" aria-hidden="true">⚡</span><span class="mtab-label">B · Tasks</span><span class="mtab-badge" hidden>0</span></button>
+        <button type="button" class="mobile-tab" role="tab" data-mtab="c" aria-selected="false"><span class="mtab-ico" aria-hidden="true">📋</span><span class="mtab-label">C · Later</span><span class="mtab-badge" hidden>0</span></button>
+        <button type="button" class="mobile-tab" role="tab" data-mtab="habits" aria-selected="false"><span class="mtab-ico" aria-hidden="true">🔄</span><span class="mtab-label">Habits</span><span class="mtab-badge" hidden>0</span></button>
+    </nav>
 
     <div class="toast-container" id="toast-container"></div>
     <canvas id="confetti"></canvas>
@@ -1611,6 +1801,7 @@
 
 
         function renderRoutines() {
+            updateMobileTabBadges();
             const listH = document.getElementById('list-habits');
             const listD = document.getElementById('list-dailies');
             if (!listH || !listD) return; 
@@ -2039,6 +2230,7 @@
             
             const doneCount = grouped.done.length;
             document.getElementById('done-count-title').innerText = `✅ Done Today (${doneCount})`;
+            updateMobileTabBadges();
         }
 
 
@@ -2689,6 +2881,78 @@
             });
             window.addEventListener('focus', () => maybeCheckMidnight());
         });
+
+
+        // --- Mobile tabs (phones / narrow windows only; desktop layout is unchanged) ---
+        // Shows one group of sections at a time using bottom tabs, and remembers the
+        // chosen tab for this browser session so re-rendering never jumps back.
+        const MTAB_KEY = 'frogMobileTab';
+        const MTAB_NAMES = ['dump', 'a', 'b', 'c', 'habits'];
+        let mobileTab = 'dump';
+
+        function isMobileLayout() {
+            return window.matchMedia('(max-width: 768px)').matches;
+        }
+
+        function setMobileTab(tab, { scrollTop = true } = {}) {
+            if (!MTAB_NAMES.includes(tab)) tab = 'dump';
+            mobileTab = tab;
+            document.body.setAttribute('data-mtab', tab);
+            document.querySelectorAll('#mobile-tabbar .mobile-tab').forEach(btn => {
+                btn.setAttribute('aria-selected', btn.dataset.mtab === tab ? 'true' : 'false');
+            });
+            try { sessionStorage.setItem(MTAB_KEY, tab); } catch (e) { /* storage may be blocked */ }
+            if (scrollTop) window.scrollTo(0, 0);
+        }
+
+        function updateMobileTabBadges() {
+            const bar = document.getElementById('mobile-tabbar');
+            if (!bar || typeof state === 'undefined' || !state) return;
+            const tasks = Array.isArray(state.tasks) ? state.tasks : [];
+            const today = getLocalTodayStr();
+            const counts = {
+                a: tasks.filter(t => t.status !== 'done' && t.category === 'A').length,
+                b: tasks.filter(t => t.status !== 'done' && t.category === 'B').length,
+                c: tasks.filter(t => t.status !== 'done' && t.category === 'C').length,
+                habits: (state.dailies || []).filter(d => d.lastCompletedDate !== today).length
+            };
+            Object.keys(counts).forEach(key => {
+                const badge = bar.querySelector(`.mobile-tab[data-mtab="${key}"] .mtab-badge`);
+                if (!badge) return;
+                const n = counts[key];
+                badge.textContent = n > 99 ? '99+' : String(n);
+                badge.hidden = n === 0;
+            });
+        }
+
+        (function setupMobileTabs() {
+            const bar = document.getElementById('mobile-tabbar');
+            if (!bar) return;
+            let saved = null;
+            try { saved = sessionStorage.getItem(MTAB_KEY); } catch (e) { /* ignore */ }
+            setMobileTab(MTAB_NAMES.includes(saved) ? saved : 'dump', { scrollTop: false });
+
+            bar.addEventListener('click', (e) => {
+                const btn = e.target.closest('.mobile-tab');
+                if (!btn) return;
+                setMobileTab(btn.dataset.mtab);
+            });
+
+            // Hide the tab bar while the on-screen keyboard is open.
+            const vv = window.visualViewport;
+            if (vv) {
+                const fullHeight = () => Math.max(window.innerHeight, document.documentElement.clientHeight);
+                const check = () => {
+                    const el = document.activeElement;
+                    const typing = el && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT' || el.tagName === 'SELECT');
+                    const shrunk = vv.height < fullHeight() * 0.75;
+                    document.body.classList.toggle('mtab-keyboard', !!(typing && shrunk));
+                };
+                vv.addEventListener('resize', check);
+                document.addEventListener('focusin', () => setTimeout(check, 50));
+                document.addEventListener('focusout', () => setTimeout(check, 50));
+            }
+        })();
 
         // PWA: register the service worker so the app can be installed and open offline.
         // Skipped when opened as a local file (file://), where service workers are not allowed.
