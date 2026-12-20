@@ -43,6 +43,16 @@ API keys are never committed in this repo and are never written into backup file
 
 If you leave the tab open past midnight, the new-day check also runs about every minute, when you return to the tab, and on window focus (without double-firing while a day-rollover dialog is open).
 
+## Install as an app (PWA files, not released yet)
+
+These files are the first step towards installing Frog Triage like a normal app (for example on a phone) and opening it offline:
+
+- `manifest.json` — tells the browser the app's name, colours, and which icons to use when it is installed.
+- `sw.js` — the "service worker". It saves a copy of the app files so Frog Triage can still open without internet. It never touches OpenRouter (AI) or GitHub Gist (sync) calls.
+- `icons/` — the app icons (`icon-192.png` and `icon-512.png`).
+
+Service workers only work when the app is served over `http://localhost` or `https://`. Opening `index.html` directly by double-clicking still works exactly as before.
+
 ## Version
 
 Current tracked build: **V2.4.7**
