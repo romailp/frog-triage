@@ -39,7 +39,7 @@
         * { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
 
 
-        body { background-color: var(--bg); color: var(--text); display: flex; flex-direction: column; min-height: 100vh; overflow-x: hidden; transition: background-color var(--transition), color var(--transition); padding-bottom: 50px; }
+        body { background-color: var(--bg); color: var(--text); display: flex; flex-direction: column; min-height: 100vh; overflow-x: clip; transition: background-color var(--transition), color var(--transition); padding-bottom: 50px; }
 
 
         header { padding: 20px 30px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--panel); }
@@ -55,7 +55,7 @@
         .btn-primary:hover { background-color: #ff4757; }
 
 
-        .container { max-width: 1600px; margin: 0 auto; padding: 30px; width: 100%; overflow-x: hidden; }
+        .container { max-width: 1600px; margin: 0 auto; padding: 30px; width: 100%; overflow-x: clip; }
         .top { display: flex; flex-wrap: wrap; gap: 20px; }
         .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 24px; box-shadow: var(--shadow); }
         .progress-panel { flex: 0 0 340px; display: flex; flex-direction: column; justify-content: space-between; }
@@ -328,7 +328,7 @@
             .break-note { flex-wrap: wrap; }
 
             .container { padding: 10px 10px 16px; padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
-            .container, .panel, .routine-list, .modal, .drawer-content { overscroll-behavior-y: contain; }
+            .routine-list, .modal, .drawer-content { overscroll-behavior-y: contain; }
 
             /* The celebration confetti canvas sits in the page flow and adds a blank
                screen-height of empty space below the content. On phones, float it over
