@@ -5,7 +5,7 @@
 // you are offline. It only ever touches files from this same site.
 
 // Change this name whenever the app files change, so old copies get cleared.
-const CACHE_NAME = 'frog-triage-v3-20261223';
+const CACHE_NAME = 'frog-triage-v4-20261223';
 
 // The core files needed to open the app.
 const CORE_FILES = [
