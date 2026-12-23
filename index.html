@@ -7,7 +7,7 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="icon" type="image/png" href="./icons/icon-192.png">
-    <title>Frog Triage V2.4.7</title>
+    <title>Frog Triage V2.4.8</title>
     <link rel="manifest" href="./manifest.json">
     <meta name="theme-color" content="#0f1115">
     <link rel="apple-touch-icon" href="./icons/icon-192.png">
@@ -309,7 +309,6 @@
         @media (max-width: 768px) {
             :root { --mtab-h: 62px; }
 
-            html, body { overscroll-behavior: none; }
             body {
                 min-height: 100vh;
                 min-height: 100dvh;
@@ -360,8 +359,8 @@
             .panel h2 { margin-bottom: 12px; font-size: 1.2rem; }
             .quote-box { margin-bottom: 14px; padding: 10px 12px; font-size: 0.9rem; }
             .input-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-            textarea { min-height: 120px; }
-            .dropzone { min-height: 80px; }
+            textarea { min-height: 88px; resize: none; }
+            .dropzone { min-height: 56px; padding: 10px 12px; }
             .routine-section { gap: 12px; margin-top: 0; }
             .routine-col { padding: 14px; border-radius: 14px; }
             .routine-list { max-height: none; }
@@ -396,6 +395,7 @@
             button:active, .mobile-tab:active, .daily-check:active { transform: scale(0.96); filter: brightness(1.15); }
 
             /* Show only the sections that belong to the active tab */
+            body[data-mtab="dump"] .progress-panel,
             body[data-mtab="dump"] .routine-section,
             body[data-mtab="dump"] .board,
             body[data-mtab="dump"] .drawer { display: none; }
@@ -478,7 +478,7 @@
 </head>
 <body>
     <header>
-        <div class="logo">🐸 Frog Triage V2.4.7</div>
+        <div class="logo">🐸 Frog Triage V2.4.8</div>
         <div class="header-controls">
             <div class="profile-switcher" title="Whose tasks are these?">
                 <label for="profile-select" style="font-size:0.8rem;color:var(--muted);font-weight:bold;">Profile</label>
